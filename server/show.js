@@ -88,7 +88,7 @@ export function validate(raw, forced, task = '') {
 export const finish = (task, s, source) => ({ task, source, ...s, payments: { count: 3, minutes: Math.ceil(s.minutes / 3) } });
 const stop = (task, why, source = 'house') => ({ task, mode: 'stop', source, ...STOP[why] });
 
-// What might be a goodbye gets one fixed show, written and recorded by hand. The AI may only say that it isn't sure.
+// What might be a goodbye gets one fixed show, written and recorded in advance. The AI may only say that it isn't sure.
 export const quietShow = task => finish(task, { ...houseShow(task, { plain: true, lang: tongue(task) }), quiet: true }, 'house');
 
 // writer(task, skips, last) -> {raw, by}. It may fail in any way; the viewer always gets a complete show.

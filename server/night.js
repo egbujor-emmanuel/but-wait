@@ -18,7 +18,7 @@ const parse = raw => JSON.parse(raw.slice(raw.indexOf('{'), raw.lastIndexOf('}')
 export async function prepare(task, skips, { write = writer, askAi = ask, last = '' } = {}) {
   const show = await makeShow(task, { skips, last, writer: write });
   if (show.mode === 'stop') return { show, steps: ['Stopped, because this needs a person and not a show'], caught: [] };
-  if (show.quiet) return { show, steps: ['Kept it quiet, with words a person wrote'], caught: [] };
+  if (show.quiet) return { show, steps: ['Kept it quiet, with words fixed in advance'], caught: [] };
   if (show.source === 'house') return { show, steps: ['Used a show from the shelf'], caught: [] };
   const wrote = `Wrote it with ${show.source}`;
   try {
