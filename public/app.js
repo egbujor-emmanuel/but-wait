@@ -12,6 +12,7 @@ import { unlock, isMuted, setMuted, stop as hush, fetchVoice, sayLine, ding, onO
 const $ = id => document.getElementById(id),
   gsap = window.gsap;
 const still = matchMedia('(prefers-reduced-motion: reduce)').matches,
+  OWNER_NOTE = 'This list lives on your Sprite. Justine works on one item every night at two.',
   OWNER = location.pathname === '/my-channel';
 const stage = makeStage($('stage'), { still });
 const HOLD = LINES.hold;
@@ -93,13 +94,22 @@ const keep = next => {
 };
 const owner = async (act, data = {}) => {
   const j = await (act
-    ? post(`/api/owner/${act}`, data, 60000)
+    ? post(`/api/owner/${act}`, data, act === 'night' ? 240_000 : 60_000)
     : fetch('/api/owner').then(async r => {
         if (!r.ok) throw Object.assign(new Error('locked'), { status: r.status });
         return r.json();
       }));
   keep(j.tasks);
+  inTray(j.box);
   return j;
+};
+const inTray = box => {
+  if (!box?.on) return;
+  $('lineup-note').textContent =
+    `${OWNER_NOTE} Put a photo of a letter in the "But Wait" folder in your Box, and the answer is next to it in the morning.` +
+    (box.aside.length
+      ? ` I couldn't help with ${box.aside.join(', ')}. Please look at ${box.aside.length === 1 ? 'that one' : 'those'} yourself.`
+      : '');
 };
 const heavy = t => t.gentle || t.soft || triage(t.text) === 'gentle'; // the jokes stay off a hard thing everywhere, the list included
 const patch = (id, f) => keep(list.map(t => (t.id === id ? { ...t, ...f(t) } : t)));
@@ -1549,7 +1559,7 @@ if (!still) {
   gsap.ticker.lagSmoothing(0);
 }
 if (OWNER) {
-  $('lineup-note').textContent = 'This list lives on your Sprite. Justine works on one item every night at two.';
+  $('lineup-note').textContent = OWNER_NOTE;
   document.querySelector('#order .hint').textContent =
     'Three real things is a good start: a form, a message you owe someone, a job around the house. I do one a night, and the show is waiting here in the morning.';
   $('ideas').hidden = true;

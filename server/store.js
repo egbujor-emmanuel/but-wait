@@ -81,14 +81,23 @@ export function shelf(file, empty, { backup = true } = {}) {
 const owner = shelf('owner.json', EMPTY);
 export const { read, update } = owner;
 
-export const add = (text, { paper = '', soft = false } = {}) => {
+export const add = (text, { paper = '', soft = false, from = '' } = {}) => {
   const t = cleanTask(text);
   if (!t) throw new Error('empty task');
   return update(s => ({
     ...s,
     tasks: [
       ...s.tasks,
-      { id: randomUUID(), text: t, ...(paper ? { paper, soft } : {}), added: Date.now(), skips: 0, status: 'waiting', show: null },
+      {
+        id: randomUUID(),
+        text: t,
+        ...(paper ? { paper, soft } : {}),
+        ...(from ? { from } : {}),
+        added: Date.now(),
+        skips: 0,
+        status: 'waiting',
+        show: null,
+      },
     ],
   }));
 };
@@ -107,6 +116,15 @@ export const expire = (now, maxAge) =>
     ...s,
     tasks: s.tasks.map(t => (t.status === 'waiting' && t.show && now - (t.made || now) >= maxAge ? back(t, now) : t)),
   }));
+// Papers from the owner's Box that she has dealt with, and the names of the ones she had to leave for the owner.
+export const sawPaper = ({ id, sha1, name }, { aside = false } = {}) =>
+  update(s => {
+    const was = s.box || {};
+    return {
+      ...s,
+      box: { seen: { ...was.seen, [id]: sha1 }, aside: [...(was.aside || []).filter(n => n !== name), ...(aside ? [name] : [])].slice(-8) },
+    };
+  });
 export const log = entry => update(s => ({ ...s, log: [...s.log, entry].slice(-200) }));
 export const setEpisode = episode => update(s => ({ ...s, episodes: [...(s.episodes || []), episode].slice(-14) }));
 

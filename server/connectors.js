@@ -3,6 +3,7 @@ import { execFile } from 'node:child_process';
 import { promisify } from 'node:util';
 import { SYSTEM, SCHEMA, userPrompt, validate, HAGGLE_SYSTEM, HAGGLE_SCHEMA, hagglePrompt, readAnswer } from './show.js';
 import { triage } from './safety.js';
+import { openBox } from './box.js';
 import { READ, READ_SCHEMA, reading, agree } from './paper.js';
 const run = promisify(execFile);
 const TTL = 60_000;
@@ -65,7 +66,7 @@ async function call(provider, path, init, ms, key = provider) {
       throw Object.assign(new Error(until === Infinity ? `${key} has done its share for today` : `${key} wants a minute`), { until });
     }
     if ([401, 402, 403, 429, 503].includes(r.status)) rest.set(key, Date.now() + ([429, 503].includes(r.status) ? 20_000 : 300_000));
-    throw new Error(`${key} answered ${r.status}`);
+    throw Object.assign(new Error(`${key} answered ${r.status}`), { status: r.status });
   }
   return r;
 }
@@ -324,12 +325,9 @@ export async function speak(text, voice) {
   return buf;
 }
 
-export async function saveToBox(name, text) {
-  const form = new FormData();
-  form.set('attributes', JSON.stringify({ name, parent: { id: '0' } }));
-  form.set('file', new Blob([text], { type: 'text/plain' }), name);
-  await call('box', '/2.0/files/content', { method: 'POST', body: form }, 12_000);
-}
+/** The owner's Box, or null when none is connected. */
+export const ownersBox = async () =>
+  (await gateway('box')) ? openBox((path, init = {}, ms = 12_000, key = 'box') => call('box', path, init, ms, key)) : null;
 export async function status() {
   const [g, d, b] = await Promise.all(['gemini', 'deepgram', 'box'].map(async p => Boolean(await gateway(p)) && !resting(p)));
   return { writer: (g && MODELS.find(m => !resting(m))) || 'house reel', voice: d ? 'deepgram' : 'words on screen', box: b };

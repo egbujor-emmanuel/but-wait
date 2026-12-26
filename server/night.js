@@ -2,13 +2,15 @@
 import { pathToFileURL } from 'node:url';
 import * as store from './store.js';
 import { makeShow, validate, userPrompt, finish, quietShow, SYSTEM, SCHEMA } from './show.js';
-import { patientWriter, nightWriter, ask, askAtNight, saveToBox } from './connectors.js';
+import { patientWriter, nightWriter, ask, askAtNight, readPaper, ownersBox } from './connectors.js';
 import { audio } from './voice.js';
 import { parts, voiceFor, LINES } from './lines.js';
 import { cleanPaper } from './paper.js';
 import { choose } from './choose.js';
 import { openTask } from './open.js';
 import * as guests from './guests.js';
+import { giftName } from './box.js';
+import { wordFile } from './word.js';
 const DAY = 86_400_000,
   SHELF = 3,
   STALE = 2 * DAY - DAY / 12; // at most three shows waiting; two nights on the shelf is a no
@@ -103,6 +105,43 @@ async function leftWithHer(started, deps) {
   return made;
 }
 
+// Papers the owner dropped into their Box since last time. Each one goes on the list with what she read on it.
+const PAPERS = 3, // a night
+  OWNER_TIME = 300_000; // the automation gives her ten minutes, and there are other people's tasks to do
+async function emptyBox(box, read) {
+  const papers = (await box.incoming((await store.read()).box?.seen)).slice(0, PAPERS),
+    fresh = [];
+  let aside = 0;
+  for (const p of papers) {
+    try {
+      const r = await read(await box.take(p), p.type, { budget: 40_000 }),
+        task = r.task || (r.what && `deal with ${r.what}`),
+        hers = task && !['stop', 'unread'].includes(r.mode); // the rest needs its owner's own eyes
+      if (hers) {
+        const soft = r.mode !== 'show',
+          s = await store.add(task, { paper: r.paper, soft, from: p.name });
+        fresh.push(s.tasks.at(-1));
+      } else aside++;
+      await store.sawPaper(p, { aside: !hers });
+    } catch (e) {
+      console.warn('a paper from the Box has to wait:', e.message); // it is still in there tomorrow
+    }
+  }
+  const n = papers.length,
+    steps = n ? [`Opened the owner's Box and took out ${n === 1 ? 'one paper' : `${n} papers`}`] : [];
+  if (aside) steps.push(`Left ${aside === 1 ? 'one' : aside} of them for the owner to look at`);
+  return { fresh, steps };
+}
+async function shipIt(box, show, from) {
+  try {
+    await box.ship(giftName(show.gift.title, from), wordFile(show.gift.body));
+    return 'Put the gift in the Box as a Word file';
+  } catch (e) {
+    console.warn('the Box would not take it:', e.message);
+    return 'Could not get the gift into the Box tonight';
+  }
+}
+
 const AT_NIGHT = { write: nightWriter, askAi: askAtNight };
 export async function nightShift({
   force = false,
@@ -110,41 +149,42 @@ export async function nightShift({
   trigger = 'schedule',
   open = trigger === 'schedule',
   deps = trigger === 'schedule' ? AT_NIGHT : {},
+  read = readPaper,
+  box = ownersBox(),
 } = {}) {
   const started = Date.now(),
+    hers = await box,
+    post = hers
+      ? await emptyBox(hers, read).catch(e => {
+          console.warn('the Box would not open:', e.message);
+          return { fresh: [], steps: ["Could not open the owner's Box tonight"] };
+        })
+      : { fresh: [], steps: [] },
     state = await store.expire(now, STALE),
     ready = state.tasks.filter(t => t.status === 'waiting' && t.show).length;
   const pick = ready >= SHELF && !force ? null : choose(state.tasks, now),
-    steps = [];
+    steps = [...post.steps];
   for (const l of Object.values(LINES).flat()) await audio(l, { keep: true }).catch(() => {});
   let result = ready ? `${ready} ${ready === 1 ? 'show' : 'shows'} already waiting` : "Nothing on the owner's list",
     why,
     by;
-  if (pick) {
-    const { show, steps: did } = await prepare(pick.task.text, pick.task.skips, {
-        ...deps,
-        last: pick.task.last,
-        paper: pick.task.paper,
-        soft: pick.task.soft,
-      }),
-      lines = show.busy ? 0 : await record(show, show.lang);
-    steps.push(...did, ...(lines ? [`Recorded ${lines} voice lines`] : []));
-    result = show.busy ? 'no show tonight, so it stays on the list' : 'show ready';
-    why = pick.why;
-    by = show.source;
-    if (show.gift && !show.busy) {
-      try {
-        await saveToBox(
-          `But Wait ${new Date(started).toISOString().slice(0, 10)} ${show.gift.title.replace(/[^\w -]/g, '')}.txt`,
-          show.gift.body,
-        );
-        steps.push('Shipped the gift in a Box');
-      } catch {
-        /* Box is optional */
-      }
-    }
-    if (!show.busy) await store.setShow(pick.task.id, show, pick.task.skips);
+  // the hardest one to face, and every paper that came in today
+  const tonight = [...(pick ? [pick.task] : []), ...post.fresh.filter(t => t.id !== pick?.task.id)];
+  let made = 0;
+  for (const t of tonight) {
+    if (Date.now() - started > OWNER_TIME) break; // the rest stay on the list
+    const { show, steps: did } = await prepare(t.text, t.skips, { ...deps, last: t.last, paper: t.paper, soft: t.soft });
+    steps.push(...did);
+    by ||= show.source;
+    if (show.busy) continue;
+    const lines = await record(show, show.lang);
+    if (lines) steps.push(`Recorded ${lines} voice lines`);
+    if (hers && show.gift) steps.push(await shipIt(hers, show, t.from));
+    await store.setShow(t.id, show, t.skips);
+    made++;
   }
+  if (tonight.length) result = made > 1 ? `${made} shows ready` : made ? 'show ready' : 'no show tonight, so it stays on the list';
+  why = pick?.why;
   const aired = open
     ? await openShow(started, trigger, deps).catch(e => {
         console.warn('open show failed:', e.message);

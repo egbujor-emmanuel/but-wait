@@ -6,7 +6,7 @@ import { gzip } from 'node:zlib';
 import { promisify } from 'node:util';
 import { makeShow, makeHaggle, cleanTask, quietShow } from './show.js';
 import { cleanPaper } from './paper.js';
-import { writer, answer, hear, readPaper, status, warmUp } from './connectors.js';
+import { writer, answer, hear, readPaper, ownersBox, status, warmUp } from './connectors.js';
 import { audio, kept } from './voice.js';
 import { parts, voiceFor, recording, script, LINES } from './lines.js';
 import * as store from './store.js';
@@ -398,6 +398,7 @@ async function api(req, res, url) {
     return send(res, 200, {
       tasks: s.tasks.map(t => ({ ...t, show: t.show ? air(t.show, t.id) : null })),
       log: s.log.slice(-10).reverse(),
+      box: { on: Boolean(await ownersBox()), aside: s.box?.aside || [] },
     });
   }
   return send(res, 404, { error: 'Nothing on this channel.' });

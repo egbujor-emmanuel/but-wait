@@ -57,7 +57,7 @@ A chat window can write a sales pitch. It can't keep your list, notice you've sa
 | **Automation** | Wakes the Sprite at two, runs the night shift and lets it sleep again |
 | **Service** | Serves the channel at the Sprite's public address |
 | **Disk** | Keeps the owner's list, the tasks left overnight, the prepared shows, the recordings and the log |
-| **Box connector** (optional) | If you connect Box, each gift for the owner is also saved there as a text file. It isn't connected on the public channel |
+| **Box connector** (optional) | The owner's in-tray. Photograph a letter into the **But Wait** folder in Box, and at two she reads it, puts it on the list, does the work and files the answer next to it as a Word document, with the parts only you know marked in yellow. She opens that one folder, and never deletes, replaces or shares anything |
 
 The app never holds a Gemini or Deepgram key. Those calls go through the Sprite's connector gateway.
 
@@ -143,6 +143,7 @@ Your private channel is at `/my-channel`, and its key is in `/home/sprite/data/o
 | `server/chores.js` | The words of ordinary chores, for when no AI is there to understand the sentence |
 | `server/house.js` | The prewritten shows |
 | `server/night.js`, `server/choose.js`, `server/open.js` | The night shift, how it picks a task, and the open show |
+| `server/box.js`, `server/word.js` | The owner's in-tray in Box, and the Word files she leaves there |
 | `server/guests.js` | Tasks visitors leave with her: the private link, the seven days, the forgetting |
 | `server/connectors.js` | Every call through the Sprite's gateway |
 | `server/lines.js`, `server/voice.js` | What she says out loud, and in which voice |
