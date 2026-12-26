@@ -4,8 +4,9 @@ import { join, extname, normalize } from 'node:path';
 import { randomUUID } from 'node:crypto';
 import { gzip } from 'node:zlib';
 import { promisify } from 'node:util';
-import { makeShow, makeHaggle, cleanTask } from './show.js';
-import { writer, answer, hear, status, warmUp } from './connectors.js';
+import { makeShow, makeHaggle, cleanTask, quietShow } from './show.js';
+import { cleanPaper } from './paper.js';
+import { writer, answer, hear, readPaper, status, warmUp } from './connectors.js';
 import { audio, kept } from './voice.js';
 import { parts, voiceFor, recording, script, LINES } from './lines.js';
 import * as store from './store.js';
@@ -21,6 +22,8 @@ const TYPES = {
   '.js': 'text/javascript; charset=utf-8',
   '.svg': 'image/svg+xml',
   '.png': 'image/png',
+  '.jpg': 'image/jpeg',
+  '.json': 'application/json',
   '.ico': 'image/x-icon',
   '.woff2': 'font/woff2',
   '.webmanifest': 'application/manifest+json',
@@ -53,10 +56,13 @@ const LIMIT = {
   haggles: [600, 60, 12],
   voice: [Number(process.env.MAX_VOICE || 3500), 400, 60],
   calls: [400, 40, 8],
+  papers: [300, 30, 6],
   sound: [5000, 60, 20],
   left: [80, 4, 3],
   looks: [6000, 300, 40],
 };
+const READABLE = new Set(['image/jpeg', 'image/png', 'image/webp', 'image/heic', 'image/heif', 'application/pdf', 'text/plain']);
+const MOST_PAPER = 6_000_000;
 const OUTCOMES = ['player', 'graph', 'blocked', 'nofile', 'muted'],
   DEVICES = ['iphone', 'android', 'windows', 'mac', 'other'];
 let day = '',
@@ -108,6 +114,7 @@ const send = (res, code, body, headers = {}) => {
 };
 const oops = (code, text) => Object.assign(new Error(text), { code });
 async function bytes(req, max) {
+  if (Number(req.headers['content-length']) > max) throw oops(413, 'too long'); // said before it is sent, not half way through
   const all = [];
   let n = 0;
   for await (const c of req) {
@@ -117,8 +124,8 @@ async function bytes(req, max) {
   }
   return Buffer.concat(all);
 }
-async function body(req) {
-  const s = (await bytes(req, 8000)).toString('utf8');
+async function body(req, max = 24_000) {
+  const s = (await bytes(req, max)).toString('utf8');
   let j;
   try {
     j = s ? JSON.parse(s) : {};
@@ -135,6 +142,7 @@ const cookie = req => {
     return '';
   }
 };
+const shown = b => ({ paper: cleanPaper(b?.paper), soft: b?.soft === true });
 const count = (n, max) => Math.min(max, Math.max(0, n | 0));
 
 let episode = { at: 0, files: new Set() };
@@ -159,6 +167,8 @@ async function lastNight() {
 const KEY = /^[\w-]{22}$/;
 const place = g => ({
   task: g.task,
+  paper: g.paper || '',
+  soft: Boolean(g.soft),
   added: g.added,
   until: g.added + guests.KEPT_DAYS * 86_400_000,
   skips: g.skips,
@@ -175,7 +185,8 @@ async function tonight(req, res, act) {
       kind = triage(task);
     if (!task) return send(res, 400, { error: 'Type a task first.' });
     if (isStop(kind)) return send(res, 200, { mode: 'stop', task, ...STOP[kind] });
-    const key = allow(req, 'left') && (await guests.leave({ task, skips: count(b.skips, 9), last: String(b.last || '').slice(0, 420) }));
+    const key =
+      allow(req, 'left') && (await guests.leave({ task, skips: count(b.skips, 9), last: String(b.last || '').slice(0, 420), ...shown(b) }));
     return key
       ? send(res, 200, { key, ...place(await guests.find(key)) })
       : send(res, 429, { error: 'Her hands are full tonight. Your list is safe here, so try again tomorrow.' });
@@ -190,7 +201,12 @@ async function tonight(req, res, act) {
   if (act === 'skip') await guests.skip(b.key);
   let busy = false;
   if (act === 'wake' && !g.show) {
-    const did = await prepare(g.task, g.skips, { last: g.last, ...(mayWrite(req, 3) ? {} : { write: null }) });
+    const did = await prepare(g.task, g.skips, {
+      last: g.last,
+      paper: g.paper,
+      soft: g.soft,
+      ...(mayWrite(req, 3) ? {} : { write: null }),
+    });
     busy = Boolean(did.show.busy);
     if (!busy) await guests.finish(g.h, g.skips, did, 'woken');
   }
@@ -211,6 +227,7 @@ async function api(req, res, url) {
         await makeShow(b.task, {
           skips: count(b.skips, 9),
           last: String(b.last || '').slice(0, 420),
+          ...shown(b),
           writer: mayWrite(req) ? writer : null,
         }),
       ),
@@ -256,9 +273,40 @@ async function api(req, res, url) {
       return send(res, 200, { text: '' });
     }
   }
+  if (p === '/api/read' && m === 'POST') {
+    // a picture, a PDF or some text, read twice and dropped: only the words on it go back to the page
+    const type = String(req.headers['content-type'] || '')
+      .split(';')[0]
+      .toLowerCase();
+    if (!READABLE.has(type)) return send(res, 415, { error: 'She can read photos, PDFs and plain text.' });
+    if (Number(req.headers['content-length']) > MOST_PAPER) return send(res, 413, { error: 'That file is too big for her.' });
+    if (!allow(req, 'papers')) return send(res, 200, { busy: true }); // before a large file is taken in, not after
+    const file = await bytes(req, MOST_PAPER);
+    if (file.length < 20) return send(res, 200, { unread: true });
+    try {
+      const r = await readPaper(file, type),
+        kind = triage(r.task || '');
+      if (r.mode === 'stop' || isStop(kind)) return send(res, 200, { mode: 'stop', task: '', ...STOP[r.why || kind] });
+      if (r.mode === 'unread') return send(res, 200, { unread: true, soft: r.soft });
+      const quiet = r.mode === 'quiet' || kind === 'quiet';
+      const { task, what, facts, paper, looks } = r;
+      return send(res, 200, {
+        task,
+        what,
+        facts,
+        paper,
+        looks,
+        soft: quiet || r.mode === 'gentle',
+        ...(quiet ? { show: air(quietShow(task || what)) } : {}),
+      });
+    } catch (e) {
+      console.warn('could not read it:', e.message);
+      return send(res, 200, { busy: true });
+    }
+  }
   if (p === '/api/night' && m === 'POST') {
     // the night shift, on a visitor's own list
-    const b = await body(req),
+    const b = await body(req, 120_000),
       now = Date.now();
     const tasks = (Array.isArray(b.tasks) ? b.tasks : [])
       .slice(0, 8)
@@ -266,6 +314,7 @@ async function api(req, res, url) {
         id: i,
         text: cleanTask(t?.text),
         last: String(t?.last || '').slice(0, 420),
+        ...shown(t),
         skips: count(t?.skips, 9),
         added: now - Math.min(365, Math.max(0, Number(t?.days) || 0)) * 86_400_000,
         status: 'waiting',
@@ -276,6 +325,8 @@ async function api(req, res, url) {
     if (!pick) return send(res, 400, { error: 'Put at least one thing on the list first.' });
     const { show, steps, caught } = await prepare(pick.task.text, pick.task.skips, {
       last: pick.task.last,
+      paper: pick.task.paper,
+      soft: pick.task.soft,
       ...(mayWrite(req, 3) ? {} : { write: null }),
     }); // it may ask the AI three times
     return send(res, 200, { picked: pick.task.id, why: pick.why, steps, caught, show: air(show) });
@@ -338,7 +389,7 @@ async function api(req, res, url) {
         act = p.split('/')[3];
       if (act === 'add') {
         if (!cleanTask(b.text)) return send(res, 400, { error: 'Type a task first.' });
-        await store.add(b.text);
+        await store.add(b.text, shown(b));
       } else if (act === 'night') await nightShift({ force: true, trigger: 'button' });
       else if (['buy', 'skip', 'done', 'remove'].includes(act)) await store[act](String(b.id));
       else return send(res, 404, { error: 'No such button.' });
@@ -361,7 +412,7 @@ async function files(req, res, url) {
   if (!p || p === 'my-channel') p = 'index.html';
   else if (!extname(p)) p += '.html';
   // The house reel is also sent to the browser, so a show can start even if this server stops answering.
-  const reel = /^house[\\/](house|safety|show|lines|choose|chores)\.js$/.exec(p);
+  const reel = /^house[\\/](house|safety|show|lines|choose|chores|paper)\.js$/.exec(p);
   let f = reel ? join(import.meta.dirname, reel[1] + '.js') : join(PUBLIC, p);
   if (!reel && !f.startsWith(PUBLIC)) return send(res, 404, { error: 'Not found.' });
   const name = /^voice[\\/]([0-9a-f]{32}\.mp3)$/.exec(p)?.[1];

@@ -10,6 +10,7 @@ const store = await import('../server/store.js');
 const { nightShift, prepare } = await import('../server/night.js');
 const { choose } = await import('../server/choose.js');
 const { houseLines } = await import('../scripts/record.js');
+const { vouch } = await import('../server/paper.js');
 const { audio } = await import('../server/voice.js');
 let base;
 before(
@@ -50,7 +51,7 @@ test('the voice only speaks lines from a real show', async () => {
 });
 test('bad requests get a plain answer, not a crash', async () => {
   assert.equal((await post('/api/pitch', '{oops')).status, 400);
-  assert.equal((await post('/api/pitch', { task: 'x'.repeat(9000) })).status, 413);
+  assert.equal((await post('/api/pitch', { task: 'x'.repeat(30_000) })).status, 413);
   assert.equal((await fetch(base + '/..%2f..%2fpackage.json')).status, 404);
   assert.equal((await fetch(base + '/%')).status, 400);
   assert.equal((await post('/api/night', { tasks: [] })).status, 400);
@@ -360,4 +361,29 @@ test('a hard thing is never picked while something lighter waits', () => {
   const p = choose([t(1, 'sort the socks'), t(2, 'renew my passport'), t(3, 'reply to Jo')], n);
   assert.equal(p.task.id, 2);
   assert.match(p.why, /official/);
+});
+test('she only reads what she can read, says so when she cannot, and keeps nothing', async () => {
+  const hold = (type, body) => fetch(base + '/api/read', { method: 'POST', headers: { 'content-type': type }, body });
+  assert.equal((await hold('application/zip', 'x'.repeat(50))).status, 415);
+  assert.equal((await hold('image/jpeg', Buffer.alloc(6_100_000))).status, 413);
+  assert.deepEqual(await (await hold('text/plain', 'hi')).json(), { unread: true });
+  assert.deepEqual(await (await hold('text/plain', 'walrus-secret-paper, please pay by Friday')).json(), { busy: true });
+  await post('/api/pitch', { task: 'pay it', paper: 'walrus-secret-paper' });
+  const all = () =>
+    readdirSync(dir, { recursive: true, withFileTypes: true })
+      .filter(f => f.isFile())
+      .map(f => readFileSync(join(f.parentPath, f.name), 'latin1'))
+      .join('');
+  assert.ok(!all().includes('walrus-secret-paper'));
+  const left = await (await post('/api/tonight', { task: 'pay the walrus', paper: 'walrus-secret-paper' })).json();
+  assert.equal(left.paper, 'walrus-secret-paper');
+  assert.ok(all().includes('walrus-secret-paper'));
+  await post('/api/tonight/forget', { key: left.key });
+  assert.ok(!all().includes('walrus-secret-paper'));
+});
+test('our own sample paper has its reading shipped with it', async () => {
+  const s = await (await fetch(base + '/sample/parking-fine.json')).json();
+  assert.ok(s.task && s.paper && s.facts.length >= 3);
+  assert.equal(vouch(s.gift.body, s.paper, new Date(0)), s.gift.body); // and nothing in its gift that is not on the paper
+  assert.equal((await fetch(base + '/sample/parking-fine.jpg')).headers.get('content-type'), 'image/jpeg');
 });

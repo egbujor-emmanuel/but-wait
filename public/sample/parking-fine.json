@@ -1,0 +1,19 @@
+{
+  "task": "challenge the parking fine from Northside Council",
+  "what": "parking fine",
+  "facts": [
+    "Northside Council wants £70, or £35 within 28 days",
+    "Notice number NS 77310425, dated 19 December 2026",
+    "Ticket ran out at 14:33, seen at 14:37, Mill Lane car park",
+    "They allow ten minutes' grace for a queue at the exit",
+    "Write to Parking Services before you pay"
+  ],
+  "paper": "parking fine\nNorthside Council wants £70, or £35 within 28 days\nNotice number NS 77310425, dated 19 December 2026\nTicket ran out at 14:33, seen at 14:37, Mill Lane car park\nThey allow ten minutes' grace for a queue at the exit\nWrite to Parking Services before you pay\n\nParking fine. Northside Council, Parking Services. Notice number NS 77310425. Vehicle KP19 XVD, a blue hatchback. Date 19 December 2026. Where: Mill Lane car park. Ticket ran out at 14:33. Seen by our officer at 14:37. You stayed after your ticket ran out. The charge is £70. It drops to £35 if you pay within 28 days of the date above. If you think this is unfair, write to Parking Services, Northside Council, 4 Mill Lane, before you pay. Give the notice number and tell us why. We allow ten minutes' grace when a queue at the exit held you up. Please do not put this behind the fruit bowl.",
+  "looks": 2,
+  "soft": false,
+  "gift": {
+    "title": "Letter to Northside Council",
+    "body": "Parking Services\nNorthside Council\n4 Mill Lane\n\nNotice number: NS 77310425\nVehicle: KP19 XVD\n\nI am writing to challenge this fine, dated 19 December 2026, for the Mill Lane car park.\n\nYour notice says my ticket ran out at 14:33 and your officer saw the car at 14:37. That is four minutes. It also says you allow ten minutes' grace when a queue at the exit held somebody up.\n\n[what held you up, such as: there was a queue at the exit]\n\nPlease cancel the £70 charge. If you decide not to, please tell me why in writing, and hold the £35 amount open until I have had your answer.\n\n[your name]",
+    "tip": "Send it before you pay anything, and keep a copy with the notice."
+  }
+}

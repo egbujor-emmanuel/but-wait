@@ -1,6 +1,6 @@
 # But Wait
 
-**A home-shopping channel whose only product is the thing you've been putting off.** Type it in, and Justine Time sells it back to you in three easy payments, with the first piece of the work already done. Too expensive? Haggle.
+**A home-shopping channel whose only product is the thing you've been putting off.** Type it in, say it, or hold the letter up to the camera, and Justine Time sells it back to you in three easy payments, with the first piece of the work already done. Too expensive? Haggle.
 
 [Watch the channel](https://but-wait-cakfq.sprites.app)
 
@@ -9,13 +9,14 @@
 ## Try it in ten seconds
 
 1. Open [the channel](https://but-wait-cakfq.sprites.app). There is no sign-up.
-2. Type something you have really been avoiding, such as `book the dentist` or `reply to my landlord`, and press **Put it on air**. Or press **Or call in and say it** and tell her.
+2. Type something you have really been avoiding, such as `book the dentist` or `reply to my landlord`, and press **Put it on air**. Or press **Or say it** and tell her. Or press **Or show it** and give her the real thing: a photo of the bill, a screenshot of the email you haven't answered, a PDF, the state of the sink. Pasting a screenshot works too. Nothing to hand? Press **our own parking fine**.
 3. Watch the show, or press **Skip to the free gift**. The gift is the first piece of the work: a finished draft, a phone script, a plan or a checklist. Fill in the small boxes only you can answer, then copy it, open it in your email, or put it in your calendar for tomorrow at nine.
 
 Then try these:
 
 | Do this | What happens |
 |---|---|
+| Press **Or show it** and pick a photo of a letter | It goes on the turntable. She works out what job it leaves you with, and the gift comes with the real names, dates, amounts and reference numbers already in it. **What she read on it** is listed under the gift, so you can check her |
 | Press **Haggle** and give her your worst excuse | She answers that excuse and cuts the price, for up to three rounds. At three payments of one minute she refuses, and throws in something worthless instead |
 | Press **Not tonight**, then **Leave it with her tonight** | Close the page. At two she works on it alone, and your private link opens on what she did. Can't wait? Press **Wake her now** |
 | Press **Not tonight**, then **Fine, try me again** | She remembers what she said, and has to sell it for a different reason |
@@ -31,7 +32,7 @@ There is a timed tour in [JUDGES.md](JUDGES.md).
 
 Justine works for one person. She keeps that person's list on her Sprite, and every night at two she:
 
-1. wakes up and reads the list;
+1. wakes up and reads the list, and any paper that was shown to her with it;
 2. picks the task they have dodged hardest: days waiting, plus two for every "not tonight". Ties go to whatever has a date, an official form or a person waiting. A hard thing, such as a funeral, is never sprung on them while something lighter waits;
 3. writes the show and does the first piece of the work;
 4. reads her own gift back as a stranger would, looking for invented names, numbers, prices and links, and rewrites it once if she finds a problem;
@@ -51,7 +52,7 @@ A chat window can write a sales pitch. It can't keep your list, notice you've sa
 
 | Part of Sprites | What it does here |
 |---|---|
-| **Gemini connector** | Writes the show, does the work, checks the work and answers your excuses. If one model is slow or refuses, the next one is asked. At night, with nobody waiting, she uses slower and more careful models |
+| **Gemini connector** | Reads what you hold up, writes the show, does the work, checks the work and answers your excuses. If one model is slow or refuses, the next one is asked. At night, with nobody waiting, she uses slower and more careful models |
 | **Deepgram connector** | Gives her a voice in six languages, gives the caller a different one, and turns your phone call into words |
 | **Automation** | Wakes the Sprite at two, runs the night shift and lets it sleep again |
 | **Service** | Serves the channel at the Sprite's public address |
@@ -63,6 +64,7 @@ The app never holds a Gemini or Deepgram key. Those calls go through the Sprite'
 ```mermaid
 flowchart LR
   V[Visitor types or says a task] --> T{Safety rules in code}
+  F[Visitor shows a photo, PDF or text] --> G[Two Gemini models read it separately] --> K{Code compares every figure} --> T
   T -- danger --> H[Help, no show]
   T -- anything else --> W[Gemini connector]
   W --> C{Checks in code}
@@ -74,9 +76,17 @@ flowchart LR
   A[Automation, 2 am] --> L[(Owner's list, and tasks left with her)] --> W
 ```
 
+## She reads it twice
+
+A wrong amount in a letter is worse than a blank. So two models read what you hold up, separately, and code compares them. A figure goes into your gift only if both of them saw it. If they disagree, or if the writer comes up with an amount, a date or a reference number that isn't on the paper, code turns it into a small box that says `check this`. What you decide is never on the paper either, so "are you coming?" is answered with a box, not with a yes.
+
+Whatever is printed on it is treated as something to read, never as an instruction to her. If it asks for a card, a code or a password in a hurry, the job she gives you is to check that it is real.
+
+Your picture is made smaller in your browser, which also removes where and when it was taken. It is read and dropped: our machine keeps no picture, and keeps the words only if you leave the task with her overnight. Google may keep what it is sent, so cover anything private first.
+
 ## The show always goes on
 
-The AI writes, and ordinary code decides. The safety rules run in your browser and again on the Sprite before any AI is asked. The price you haggle down is set by code. Before a show airs, code throws out answers with missing parts, removes phone numbers and links you didn't type, takes out opening hours, laws and prices she couldn't have looked up, and replaces claims she can't make, such as "I've already called them".
+The AI writes, and ordinary code decides. The safety rules run in your browser and again on the Sprite before any AI is asked. The price you haggle down is set by code. Before a show airs, code throws out answers with missing parts, removes phone numbers and links you didn't type or show her, takes out opening hours, laws and prices she couldn't have looked up, and replaces claims she can't make, such as "I've already called them".
 
 With no AI to read a sentence, a list of dangerous words is never long enough. So the question is turned round: offline she only jokes when every word is an ordinary chore word. Anything else gets a plain start with no jokes, a link to someone to talk to, and a button to ask her writers again. An excuse is treated the same way: she only haggles over one she can place. With the AI on, a sentence that might be a goodbye or a way out of a frightening home gets that same calm plan. The AI may only say that it isn't sure: every word on air is fixed and was written in advance. [`evidence/phrases.mjs`](evidence/phrases.mjs) has the 220 sentences the tests hold her to.
 
@@ -85,7 +95,9 @@ With no AI to read a sentence, a list of dangerous words is never long enough. S
 | The first writer is slow | A second writer joins after 2.3 seconds, and the first good answer wins |
 | Every writer is busy | They are asked again until eleven seconds are up. Then you get a complete prewritten show from the house reel, or a plain start if she doesn't know the task |
 | Every writer is busy at night | She keeps trying for longer. If nobody answers, the task stays on the list for tomorrow, and the log says so |
-| The voice service is down | Her 168 prewritten lines are recorded and ship with the page, and everything she says is also on screen |
+| Only one reader answers | She uses that reading, and tells you to check it against yours |
+| She can't make it out | She says so, and you can type what it is |
+| The voice service is down | Her 177 prewritten lines are recorded and ship with the page, and everything she says is also on screen |
 | The Sprite stops answering while the page is open | The page carries on by itself with a prewritten show |
 
 On 26 December we ran the same 40 tasks through the live writers twice, one every five seconds, including blunt, vague, foreign-language and unsafe ones. In the evening two were stopped and the other 38 all got a complete show: the AI wrote 36, and two were deliberately the calm plan. The median wait for a script was 1.6 seconds and the longest was 8.5. In the afternoon Google was overloaded for part of the run, and four of 39 came from the shelf, three of them the calm plan. After that we made her ask busy writers again. Every answer is in [the evening run](evidence/forty-tasks-2026-12-26-evening.json) and [the afternoon run](evidence/forty-tasks-2026-12-26-afternoon.json).
@@ -126,6 +138,8 @@ Your private channel is at `/my-channel`, and its key is in `/home/sprite/data/o
 |---|---|
 | `server/safety.js` | Decides what is never sold, before any AI runs |
 | `server/show.js` | The brief for the writer, the checks on what comes back, and the haggling |
+| `server/paper.js` | What she is asked to read, how two readings are compared, and the check on every figure |
+| `public/photo.js` | Makes a picture smaller in the browser before it is sent |
 | `server/chores.js` | The words of ordinary chores, for when no AI is there to understand the sentence |
 | `server/house.js` | The prewritten shows |
 | `server/night.js`, `server/choose.js`, `server/open.js` | The night shift, how it picks a task, and the open show |

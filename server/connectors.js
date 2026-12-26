@@ -3,6 +3,7 @@ import { execFile } from 'node:child_process';
 import { promisify } from 'node:util';
 import { SYSTEM, SCHEMA, userPrompt, validate, HAGGLE_SYSTEM, HAGGLE_SCHEMA, hagglePrompt, readAnswer } from './show.js';
 import { triage } from './safety.js';
+import { READ, READ_SCHEMA, reading, agree } from './paper.js';
 const run = promisify(execFile);
 const TTL = 60_000;
 const cache = new Map();
@@ -52,6 +53,10 @@ async function call(provider, path, init, ms, key = provider) {
     throw e;
   } // slow or unreachable: the next viewers should not wait for it too
   if (!r.ok) {
+    if (r.status === 429 && /PerDay/.test(await r.text().catch(() => ''))) {
+      rest.set(key, Date.now() + 1_800_000); // used up for today: ask the others first, and look again in half an hour
+      throw new Error(`${key} has done its share for today`);
+    }
     if ([401, 402, 403, 429, 503].includes(r.status)) rest.set(key, Date.now() + ([429, 503].includes(r.status) ? 20_000 : 300_000));
     throw new Error(`${key} answered ${r.status}`);
   }
@@ -67,7 +72,15 @@ const NIGHT_MODELS = (
 ).split(',');
 const thinking = (model, level) => (/lite/.test(model) ? {} : { thinkingConfig: { thinkingLevel: level } });
 const REFUSED = new Set(['SAFETY', 'PROHIBITED_CONTENT', 'BLOCKLIST', 'SPII']);
-async function gemini(model, system, prompt, schema, ms, think = 'minimal') {
+async function gemini(
+  model,
+  system,
+  prompt,
+  schema,
+  ms,
+  think = 'minimal',
+  { file, temperature = 1, tokens = think === 'minimal' ? 1400 : 5000 } = {},
+) {
   const r = await call(
     'gemini',
     `/v1beta/models/${model}:generateContent`,
@@ -76,10 +89,10 @@ async function gemini(model, system, prompt, schema, ms, think = 'minimal') {
       headers: json,
       body: JSON.stringify({
         systemInstruction: { parts: [{ text: system }] },
-        contents: [{ role: 'user', parts: [{ text: prompt }] }],
+        contents: [{ role: 'user', parts: [...(file ? [{ inlineData: file }] : []), { text: prompt }] }],
         generationConfig: {
-          temperature: 1,
-          maxOutputTokens: think === 'minimal' ? 1400 : 5000,
+          temperature,
+          maxOutputTokens: tokens,
           ...thinking(model, think),
           responseMimeType: 'application/json',
           responseJsonSchema: schema,
@@ -92,6 +105,7 @@ async function gemini(model, system, prompt, schema, ms, think = 'minimal') {
   const j = await r.json(),
     c = j.candidates?.[0];
   // Google refuses to answer some messages. That is not an outage: treat it as someone who may need help, never as a cue for a joke.
+  if (file && c?.finishReason === 'SPII') return '{"mode":"show","readable":false}'; // somebody's passport is not a cry for help
   if (j.promptFeedback?.blockReason || REFUSED.has(c?.finishReason)) return '{"mode":"stop_self"}';
   return (
     c?.content?.parts
@@ -199,11 +213,11 @@ export const askAtNight = (system, prompt, schema, { check } = {}) =>
   );
 
 // If one writer finds a task tender and stumbles, the next one doesn't get to joke about it.
-const careful = task => {
+const careful = (task, paper) => {
   let soft = false;
   return raw => {
     try {
-      const s = validate(raw, triage(task), task);
+      const s = validate(raw, triage(task), task, paper);
       if (soft && s.mode === 'show') throw Object.assign(new Error('the writers disagree'), { soft });
     } catch (e) {
       soft ||= Boolean(e.soft);
@@ -211,16 +225,71 @@ const careful = task => {
     }
   };
 };
-export const writer = (task, skips, last) => ask(SYSTEM, userPrompt(task, skips, last), SCHEMA, { check: careful(task) });
-export const patientWriter = (task, skips, last) =>
-  ask(SYSTEM, userPrompt(task, skips, last), SCHEMA, { check: careful(task), budget: 20_000 });
-export const nightWriter = (task, skips, last) => askAtNight(SYSTEM, userPrompt(task, skips, last), SCHEMA, { check: careful(task) });
+export const writer = (task, skips, last, paper) =>
+  ask(SYSTEM, userPrompt(task, skips, last, paper), SCHEMA, { check: careful(task, paper) });
+export const patientWriter = (task, skips, last, paper) =>
+  ask(SYSTEM, userPrompt(task, skips, last, paper), SCHEMA, { check: careful(task, paper), budget: 20_000 });
+export const nightWriter = (task, skips, last, paper) =>
+  askAtNight(SYSTEM, userPrompt(task, skips, last, paper), SCHEMA, { check: careful(task, paper) });
 export const answer = (task, excuse, each, held) =>
   ask(HAGGLE_SYSTEM, hagglePrompt(task, excuse, each, held), HAGGLE_SCHEMA, {
     ms: 5000,
     budget: 8000,
     check: raw => readAnswer(raw, task, excuse),
   });
+
+/* ---- reading what a viewer holds up: two models look at it separately ---- */
+const SECOND_LOOK = 7000; // how long the first reader waits for the second
+export function lookTwice(readers, { patience = SECOND_LOOK } = {}) {
+  return new Promise((resolve, reject) => {
+    const queue = [...readers],
+      good = [],
+      failed = [];
+    let open = 0,
+      timer,
+      off = true;
+    const done = () => {
+      clearTimeout(timer);
+      good.length ? resolve(good) : reject(Object.assign(new Error(failed.join('; ') || 'nobody could read it'), { off }));
+    };
+    const start = () => {
+      const next = queue.shift();
+      if (!next) return void (open || done());
+      const [by, fn] = next;
+      open++;
+      Promise.resolve()
+        .then(fn)
+        .then(raw => {
+          good.push(reading(raw));
+          open--;
+          if (good.length === 2 || !open) return done();
+          timer = setTimeout(done, patience);
+        })
+        .catch(e => {
+          failed.push(`${by}: ${e.message}`);
+          off &&= Boolean(e.off);
+          open--;
+          start();
+        });
+    };
+    start();
+    start();
+  });
+}
+/** @param {Buffer} bytes @param {string} type a picture, a PDF or plain text. Nothing is kept here. */
+export async function readPaper(bytes, type, { budget = 20_000 } = {}) {
+  const text = type === 'text/plain',
+    file = text ? undefined : { mimeType: type, data: bytes.toString('base64') },
+    prompt = text ? `This is what they held up:\n"""${bytes.toString('utf8').slice(0, 12_000)}"""` : 'This is what they held up.',
+    readers = left =>
+      inOrder(
+        MODELS.map(m => [
+          m,
+          () => gemini(m, READ, prompt, READ_SCHEMA, Math.min(12_000, left), 'minimal', { file, temperature: 0, tokens: 2600 }),
+        ]),
+      );
+  return agree(await persist(left => lookTwice(readers(left)), { budget }));
+}
 
 // What the caller said, as words. The sound itself is passed on and dropped: nothing is kept here.
 export async function hear(sound, type) {

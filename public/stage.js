@@ -113,6 +113,25 @@ ${ficus}${valance}${fairy}${host}
 <g transform="translate(992 214) scale(.94)"><g id="burst"><polygon points="${star(118, 94, 18)}" fill="${T}" stroke="${I}" stroke-width="5"/><polygon points="${star(101, 80, 18)}" fill="none" stroke="${B}" stroke-width="4"/><text id="burst-a" text-anchor="middle" y="-36" font-size="25" class="cg" fill="#fff">Yours for</text><text id="burst-n" text-anchor="middle" y="28" font-size="72" class="fat" fill="${B}">9</text><text id="burst-b" text-anchor="middle" y="58" font-size="26" class="cg" fill="#fff">minutes</text></g></g>
 <rect id="dim" x="-100" y="-400" width="1500" height="1300" fill="${I}" opacity="0"/></svg>`;
 
+const NS = 'http://www.w3.org/2000/svg';
+const node = (tag, attrs) => {
+  const el = document.createElementNS(NS, tag);
+  for (const [k, v] of Object.entries(attrs)) el.setAttribute(k, v);
+  return el;
+};
+/** A picture standing on the turntable, a little larger than the props so it can be recognised. */
+function framed({ src, w, h }) {
+  const k = Math.min(280 / w, 232 / h),
+    [pw, ph] = [w * k, h * k],
+    at = { x: 100 - pw / 2, y: 196 - ph, width: pw, height: ph };
+  const g = node('g', { transform: 'rotate(-3 100 196)' });
+  g.append(
+    node('rect', { ...at, fill: '#fff', stroke: I, 'stroke-width': 10, 'stroke-linejoin': 'round' }),
+    node('image', { ...at, href: src }),
+  );
+  return g;
+}
+
 const mouthPath = o => {
   const w = 27 - o * 5,
     h = 3 + o * 24;
@@ -183,10 +202,14 @@ export function makeStage(root, { still }) {
       if (fresh && !still) g.from('.medal:last-child', { scale: 0, duration: 0.6, ease: 'back.out(3)' });
     },
     mouth,
-    product(name) {
+    // Something the viewer held up goes on the turntable as it is.
+    product(name, picture) {
       const el = $('#product');
       sway?.kill();
-      el.innerHTML = name ? `<g id="prop"><g transform="translate(-128 326) scale(1.28)">${PROPS[name] || PROPS.box}</g></g>` : '';
+      el.innerHTML = name
+        ? `<g id="prop"><g transform="translate(-128 326) scale(1.28)">${picture ? '' : PROPS[name] || PROPS.box}</g></g>`
+        : '';
+      if (name && picture) $('#prop > g').append(framed(picture));
       if (!name || still) return;
       g.from('#prop', { y: -420, duration: 0.75, ease: 'bounce.out' });
       sway = g.to('#prop', {

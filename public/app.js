@@ -7,6 +7,7 @@ const triage = t => {
 }; // on screen the two look the same
 import { drawGift, giftText } from './gift.js';
 import { saveEvent } from './calendar.js';
+import { develop } from './photo.js';
 import { unlock, isMuted, setMuted, stop as hush, fetchVoice, sayLine, ding, onOutcome, canListen, listen } from './audio.js';
 const $ = id => document.getElementById(id),
   gsap = window.gsap;
@@ -100,17 +101,17 @@ const owner = async (act, data = {}) => {
   keep(j.tasks);
   return j;
 };
-const heavy = t => t.gentle || triage(t.text) === 'gentle'; // the jokes stay off a hard thing everywhere, the list included
+const heavy = t => t.gentle || t.soft || triage(t.text) === 'gentle'; // the jokes stay off a hard thing everywhere, the list included
 const patch = (id, f) => keep(list.map(t => (t.id === id ? { ...t, ...f(t) } : t)));
 const newId = () => `${Date.now()}-${Math.random().toString(36).slice(2, 8)}`;
-function remember(text) {
+function remember(text, seen = {}) {
   const old = list.find(t => t.text.toLowerCase() === text.toLowerCase());
   if (old) {
-    patch(old.id, () => ({ status: 'waiting' }));
+    patch(old.id, () => ({ status: 'waiting', ...seen }));
     return old.id;
   }
   const id = newId();
-  keep([...list, { id, text, skips: 0, added: Date.now(), status: 'waiting' }]);
+  keep([...list, { id, text, skips: 0, added: Date.now(), status: 'waiting', ...seen }]);
   return id;
 }
 
@@ -280,6 +281,8 @@ function idle(kind = GREETING, aloud = kind && kind !== GREETING) {
     me = reset();
   state('idle');
   now = null;
+  held = null;
+  note('');
   forget();
   if (/^#(?:tonight|sell)=/.test(location.hash)) history.replaceState(null, '', location.pathname);
   show('order');
@@ -306,18 +309,30 @@ async function greet() {
 }
 const toTop = () => scrollTo({ top: 0, behavior: 'instant' });
 
-async function getShow(task, skips, last) {
+// Our own sample paper is never met with an apology: its gift was written in advance, for when every writer is busy.
+async function ownSample(task) {
+  const [{ houseShow }, { finish }, { gift }] = await Promise.all([
+    import('/house/house.js'),
+    import('/house/show.js'),
+    fetch('/sample/parking-fine.json').then(r => r.json()),
+  ]);
+  return finish(task, { ...houseShow('parking fine'), gift }, 'house');
+}
+const shown = t => (t?.paper ? { paper: t.paper, soft: Boolean(t.soft) } : {}); // what she read, sent along with the task it belongs to
+async function getShow(task, item) {
+  const { skips = 0, last = '' } = item || {};
   if (up === false) await Promise.race([knock(), wait(2500)]); // she may be back; if not, tonight's show comes from this page
   if (up !== false)
     try {
-      const s = await post('/api/pitch', { task, skips, last }, 14000);
+      const s = await post('/api/pitch', { task, skips, last, ...shown(item) }, 14000);
       up = true;
-      return s;
+      return s.busy && item?.sample ? ownSample(task).catch(() => s) : s;
     } catch {
       up = false;
     }
+  if (item?.sample) return ownSample(task);
   const { makeShow } = await import('/house/show.js');
-  return makeShow(task, { skips });
+  return makeShow(task, { skips, ...shown(item) });
 }
 // Her first line is fetched before the rest, so a slow connection never opens on silence.
 function voicesFor(s, files = null) {
@@ -365,7 +380,10 @@ async function air(task, id, ready = null, voices = null) {
   $('item-name').textContent = task;
   settle($('item-name'));
   const n = Math.floor(Math.random() * HOLD.length),
-    asked = ready ? Promise.resolve(ready) : getShow(task, item?.skips || 0, item?.last || '');
+    asked = ready ? Promise.resolve(ready) : getShow(task, item),
+    picture = pictures.get(id);
+  if (picture && !quiet) stage.product('letter', picture);
+  drawFacts(item);
   const calm = !ordinary(task);
   let here = false;
   asked.then(() => {
@@ -407,10 +425,11 @@ async function air(task, id, ready = null, voices = null) {
     say(text.pitch, v.pitch, alive);
     return;
   } // nobody waits for help
-  stage.product(s.prop);
+  stage.product(s.prop, picture);
   stage.gesture(true);
   await say(text.pitch, v.pitch, alive);
   if (!alive()) return;
+  hide('item-facts');
   show('money');
   stage.price(s.minutes);
   ding();
@@ -434,6 +453,28 @@ async function air(task, id, ready = null, voices = null) {
   if (!alive()) return;
   finale(s);
 }
+/* ---- what she read on it: shown while she writes, and kept with the gift, so a wrong reading is caught ---- */
+const pictures = new Map(); // only in this tab, only until it closes
+function factList(ul, item) {
+  ul.replaceChildren(
+    ...(item?.facts || []).map(f => {
+      const li = document.createElement('li');
+      li.textContent = f.replace(/\(\?\)/g, ' (check this one)');
+      return li;
+    }),
+  );
+}
+function drawFacts(item) {
+  factList($('item-facts'), item);
+  $('item-facts').hidden = !item?.facts?.length;
+}
+function drawRead(item) {
+  const box = $('gift-read');
+  factList(box.querySelector('ul'), item);
+  box.querySelector('summary').textContent =
+    item?.looks === 2 ? 'What she read on it, twice to be sure' : 'What she read on it. Check it against yours';
+  box.hidden = !item?.facts?.length;
+}
 let mine = {}; // the viewer's own name, typed once and offered in the next gift until the page closes
 function fill(s) {
   $('retail').textContent = s.retail;
@@ -448,6 +489,8 @@ function fill(s) {
   $('gift-title').textContent = s.gift.title;
   $('gift-tip').textContent = s.gift.tip ? `Just for you: ${s.gift.tip}` : '';
   $('gift-tip').hidden = !s.gift.tip;
+  const item = list.find(t => t.id === now.id);
+  drawRead(s.source === 'house' && !item?.sample ? null : item);
   drawGift($('gift-body'), s.gift.body, (now.filled ||= { ...mine }), (key, value) => {
     now.filled = { ...now.filled, [key]: value };
     if (key === 'your name') mine = { [key]: value };
@@ -465,7 +508,7 @@ function finale(s) {
   state('offer', look(s));
   stage.frenzy(false);
   giftOut();
-  hide('ahead', 'haggle');
+  hide('ahead', 'haggle', 'item-facts');
   show('choose');
   if (!soft) show('money');
   bookmark();
@@ -610,6 +653,110 @@ async function callIn(button, note, done) {
     button.classList.remove('live');
     button.textContent = label;
   }
+}
+
+/* ---- showing her something: a photo, a PDF, a screenshot or some text ---- */
+let held = null; // read already, and waiting for the viewer to say what the job is
+const note = text => {
+  $('call-note').textContent = text;
+};
+async function showHer(file, { sample = null } = {}) {
+  if (!file) return;
+  unlock();
+  clicked = true;
+  const typed = $('task').value.trim();
+  note('');
+  let print;
+  try {
+    print = await develop(file);
+  } catch (e) {
+    note(e.message);
+    return;
+  }
+  toTop();
+  if (!history.state?.air) history.pushState({ air: 1 }, '');
+  const me = reset(),
+    alive = () => me === run;
+  held = null;
+  state('hold');
+  hide('order', 'choose', 'money', 'ahead', 'item-facts');
+  show('offer');
+  $('item-no').textContent = String(list.length + 1).padStart(3, '0');
+  $('item-name').textContent = typed || 'Whatever this is';
+  settle($('item-name'));
+  stage.product('letter', print.picture);
+  const talk = say(LINES.look[0], line('look'), alive, { patience: 1500 }),
+    r = await readIt(print, sample);
+  if (!alive()) return;
+  if (r.mode === 'stop') {
+    stopScreen({ ...r, task: typed });
+    return;
+  }
+  if (r.unread || r.busy) {
+    backToOrder(
+      typed,
+      r.unread
+        ? "She couldn't make that out. Try again closer, flat and in better light, or type what it is."
+        : "Her glasses are being cleaned. Type what it is and she'll start on that, or try again in a minute.",
+      r.soft,
+    );
+    return;
+  }
+  const seen = {
+      paper: r.paper,
+      facts: r.facts,
+      looks: r.looks,
+      soft: r.soft,
+      sample: Boolean(sample),
+      ...(r.soft ? { gentle: true } : {}),
+    },
+    task = typed || r.task;
+  if (!task) {
+    backToOrder('', `She can see it${r.what ? `: ${r.what}` : ''}. What have you been putting off about it?`, r.soft);
+    held = { seen, picture: print.picture };
+    $('task').focus();
+    return;
+  }
+  if (!r.soft) await talk;
+  if (alive()) start(task, seen, print.picture, r.show);
+}
+async function readIt(print, sample) {
+  try {
+    const r = await fetch('/api/read', {
+      method: 'POST',
+      headers: { 'content-type': print.type },
+      body: print.body,
+      signal: AbortSignal.timeout(28000),
+    });
+    const j = await r.json();
+    if (r.ok && !(sample && (j.busy || j.unread))) return j;
+  } catch {
+    /* she can't be reached: the viewer can still type */
+  }
+  return sample
+    ? fetch(sample)
+        .then(x => x.json())
+        .catch(() => ({ busy: true }))
+    : { busy: true };
+}
+function backToOrder(typed, text, soft) {
+  idle(null, false);
+  $('task').value = typed;
+  if (soft) quietly('');
+  note(text);
+}
+async function start(task, seen, picture, ready = null) {
+  $('task').value = '';
+  held = null;
+  note('');
+  if (OWNER) {
+    await owner('add', { text: task, paper: seen.paper, soft: seen.soft });
+    idle('listed');
+    return;
+  }
+  const id = remember(task, seen);
+  if (picture) pictures.set(id, picture);
+  air(task, id, ready);
 }
 
 /* ---- a reload or the back button never loses a show ---- */
@@ -883,7 +1030,7 @@ async function leave(task, id) {
   show('tonight');
   waitingFor('One moment.');
   try {
-    const g = await post('/api/tonight', { task, skips: item?.skips || 0, last: item?.last || '' });
+    const g = await post('/api/tonight', { task, skips: item?.skips || 0, last: item?.last || '', ...shown(item) });
     if (me !== run) return;
     if (g.mode === 'stop') {
       stopScreen(g);
@@ -935,7 +1082,7 @@ function tonightScreen(key, g) {
     stopScreen(g.show);
     return;
   }
-  const id = list.find(t => t.tonight === key)?.id || remember(g.task),
+  const id = list.find(t => t.tonight === key)?.id || remember(g.task, g.paper ? { paper: g.paper, soft: g.soft } : {}),
     soft = heavy({ text: g.task }) || g.show?.mode === 'gentle';
   patch(id, () => ({ tonight: key, show: g.show, skips: g.skips }));
   state('tonight', soft ? 'gentle' : '');
@@ -1017,7 +1164,7 @@ function openKept(t) {
     soft = t.show.mode === 'gentle';
   now = { id: t.id, show: t.show, voices: {}, round: 3, first: t.show.first, filled: t.filled || { ...mine } };
   state('sold', look(t.show));
-  hide('order', 'money', 'ahead', 'choose');
+  hide('order', 'money', 'ahead', 'choose', 'item-facts');
   show('offer');
   $('item-no').textContent = String(list.indexOf(t) + 1).padStart(3, '0');
   $('item-name').textContent = t.text;
@@ -1042,7 +1189,7 @@ async function nightFor(mine) {
     try {
       return await post(
         '/api/night',
-        { tasks: mine.map(t => ({ text: t.text, skips: t.skips, last: t.last, days: (Date.now() - t.added) / 864e5 })) },
+        { tasks: mine.map(t => ({ text: t.text, skips: t.skips, last: t.last, days: (Date.now() - t.added) / 864e5, ...shown(t) })) },
         45000,
       );
     } catch {
@@ -1050,7 +1197,7 @@ async function nightFor(mine) {
     }
   const [{ choose }, { makeShow }] = await Promise.all([import('/house/choose.js'), import('/house/show.js')]); // same rules, run on this page
   const { task, why } = choose(mine.map(t => ({ ...t, show: null }))),
-    show = await makeShow(task.text, { skips: task.skips });
+    show = await makeShow(task.text, { skips: task.skips, ...shown(task) });
   return {
     picked: mine.findIndex(t => t.id === task.id),
     why,
@@ -1225,6 +1372,11 @@ async function order(text) {
   }
   unlock();
   clicked = true;
+  if (held) {
+    start(t, held.seen, held.picture);
+    return;
+  }
+  note('');
   $('task').value = '';
   if (OWNER) {
     await owner('add', { text: t });
@@ -1238,8 +1390,40 @@ $('order').onsubmit = e => {
   order($('task').value);
 };
 $('ideas').onclick = e => {
-  if (e.target.tagName === 'BUTTON') order(e.target.textContent);
+  if (e.target.id === 'sample') showSample();
+  else if (e.target.tagName === 'BUTTON') order(e.target.textContent);
 };
+const showSample = async () => {
+  unlock();
+  $('task').value = '';
+  try {
+    const r = await fetch('/sample/parking-fine.jpg');
+    if (!r.ok) throw 0;
+    await showHer(await r.blob(), { sample: '/sample/parking-fine.json' });
+  } catch {
+    note("That one didn't load. Try your own.");
+  }
+};
+$('photo').onclick = () => $('file').click();
+$('file').onchange = e => {
+  const [file] = e.target.files;
+  e.target.value = '';
+  showHer(file);
+};
+const files = d => [...(d?.files || [])][0];
+addEventListener('paste', e => {
+  const file = files(e.clipboardData);
+  if (!file || document.body.dataset.state !== 'idle') return;
+  e.preventDefault();
+  showHer(file);
+});
+addEventListener('dragover', e => e.preventDefault());
+addEventListener('drop', e => {
+  const file = files(e.dataTransfer);
+  if (!file) return;
+  e.preventDefault();
+  if (document.body.dataset.state !== 'hold') showHer(file);
+});
 $('add').onsubmit = e => {
   e.preventDefault();
   const t = $('add-task').value.trim();

@@ -5,6 +5,7 @@ import { makeShow, validate, userPrompt, finish, quietShow, SYSTEM, SCHEMA } fro
 import { patientWriter, nightWriter, ask, askAtNight, saveToBox } from './connectors.js';
 import { audio } from './voice.js';
 import { parts, voiceFor, LINES } from './lines.js';
+import { cleanPaper } from './paper.js';
 import { choose } from './choose.js';
 import { openTask } from './open.js';
 import * as guests from './guests.js';
@@ -21,19 +22,27 @@ const CHECK_SCHEMA = {
 const parse = raw => JSON.parse(raw.slice(raw.indexOf('{'), raw.lastIndexOf('}') + 1));
 
 // Writes a show, reads its own gift back as a stranger would, and rewrites it once if something is wrong.
-export async function prepare(task, skips, { write = patientWriter, askAi = ask, last = '' } = {}) {
-  const show = await makeShow(task, { skips, last, writer: write });
+export async function prepare(task, skips, { write = patientWriter, askAi = ask, last = '', paper: shown = '', soft = false } = {}) {
+  const paper = cleanPaper(shown),
+    show = await makeShow(task, { skips, last, paper, soft, writer: write });
   if (show.mode === 'stop') return { show, steps: ['Stopped, because this needs a person and not a show'], caught: [] };
   if (show.quiet) return { show, steps: ['Kept it quiet, with words fixed in advance'], caught: [] };
   if (show.busy) return { show, steps: ['Every writer she can ask was busy'], caught: [] };
   if (show.source === 'house') return { show, steps: ['Used a show from the shelf'], caught: [] };
-  const wrote = `Wrote it with ${show.source}`;
+  const wrote = `${paper ? 'Read what you showed her, and wrote' : 'Wrote'} it with ${show.source}`,
+    seen = paper ? `\nThe viewer showed this, so nothing on it is invented: """${paper}"""` : '';
   try {
-    const v = parse((await askAi(CHECK, `Task: """${task}"""\nGift: """${show.gift.title}\n${show.gift.body}"""`, CHECK_SCHEMA)).raw);
+    const v = parse(
+      (await askAi(CHECK, `Task: """${task}"""${seen}\nGift: """${show.gift.title}\n${show.gift.body}"""`, CHECK_SCHEMA)).raw,
+    );
     if (v.ok || !v.problems?.length) return { show, steps: [wrote, 'Checked the gift, and it was fine'], caught: [] };
     const caught = v.problems.slice(0, 4).map(p => String(p).slice(0, 160)),
-      again = await askAi(SYSTEM, `${userPrompt(task, skips, last)}\nYour last gift had problems. Fix them: ${caught.join('; ')}`, SCHEMA);
-    const s = validate(again.raw, show.mode, task);
+      again = await askAi(
+        SYSTEM,
+        `${userPrompt(task, skips, last, paper)}\nYour last gift had problems. Fix them: ${caught.join('; ')}`,
+        SCHEMA,
+      );
+    const s = validate(again.raw, show.mode, task, paper);
     if (s.mode === 'stop' || s.mode === 'quiet')
       return { show: quietShow(show.task), steps: [wrote, 'Read it again and kept it quiet instead'], caught: [] };
     return {
@@ -81,7 +90,7 @@ async function leftWithHer(started, deps) {
   const worker = async () => {
     for (let g; Date.now() - started < LEFT_TIME && (g = todo.shift());) {
       try {
-        const did = await prepare(g.task, g.skips, { ...deps, last: g.last });
+        const did = await prepare(g.task, g.skips, { ...deps, last: g.last, paper: g.paper, soft: g.soft });
         if (did.show.busy) continue; // still hers to do tomorrow
         await guests.finish(g.h, g.skips, did, 'night');
         made++;
@@ -112,7 +121,12 @@ export async function nightShift({
     why,
     by;
   if (pick) {
-    const { show, steps: did } = await prepare(pick.task.text, pick.task.skips, { ...deps, last: pick.task.last }),
+    const { show, steps: did } = await prepare(pick.task.text, pick.task.skips, {
+        ...deps,
+        last: pick.task.last,
+        paper: pick.task.paper,
+        soft: pick.task.soft,
+      }),
       lines = show.busy ? 0 : await record(show, show.lang);
     steps.push(...did, ...(lines ? [`Recorded ${lines} voice lines`] : []));
     result = show.busy ? 'no show tonight, so it stays on the list' : 'show ready';

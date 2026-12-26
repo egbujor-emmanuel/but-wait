@@ -12,6 +12,7 @@ export const LINES = {
   private: ["This is your private channel. Tell me something you've really been putting off, and I'll work on it tonight."],
   listed: ["It's on the list. I'll have a show ready by morning, or press the night shift button and I'll start now."],
   ready: ['I worked last night. Your show is ready.'],
+  look: ['Hold it up to the light for me.'],
   // Short, and true of any task: they play before anyone knows what the viewer typed.
   hold: ['Hold the line, caller.', "Don't touch that dial.", 'Somebody get the good pedestal.'],
   sold: ['Sold! To the person who has been avoiding it.'],

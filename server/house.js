@@ -1,6 +1,12 @@
 import { LINES } from './lines.js';
 // The house reel: complete shows that need no AI at all. Used whenever the AI is slow, down or out of quota.
 const R = [
+  { id: 'parking', retail: 'a little yellow envelope', re: /\bparking (?:fines?|tickets?|charges?|notices?)\b|\bpenalty charge\b/i, prop: 'form', minutes: 15,
+    pitch: "It arrived in its own little envelope, which is more than most of your post can say. Fifteen minutes, one letter, and it's somebody else's turn to have it on their desk.",
+    but: "I've already written the letter, and it is a good deal politer than you feel.",
+    said: "I posted it. Then I walked past the car park, on purpose, quite slowly.",
+    gift: ['Your letter about the parking fine', "To [who sent it],\n\nNotice number: [number on the notice]\nVehicle: [your number plate]\n\nI am writing to challenge this fine. On [date] I [what happened].\n\nI have enclosed [the photo, receipt or ticket that shows it].\n\nPlease cancel the charge. If you decide not to, please tell me why in writing, tell me how to appeal, and hold the amount where it is until I have had your answer.\n\n[your name]"],
+    first: 'Take a photo of the notice, front and back.' },
   { id: 'medical', retail: 'rehearsals in the shower', re: /\b(dentist|doctor|gp|optician|check-?up|vaccin\w*|blood test|appointment)\b/i, prop: 'phone', minutes: 9,
     pitch: "It's the call you have rehearsed in the shower for weeks, and it lasts about four minutes. Most of it is hold music. You get a date in your calendar and your evenings back.",
     but: "I've written the whole call out, so you can read it off the screen like a professional.",

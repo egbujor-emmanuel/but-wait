@@ -1,0 +1,157 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { agree, cleanPaper, compare, heading, onPaper, reading, strays, tone, vouch, MAX_PAPER } from '../server/paper.js';
+import { makeShow, userPrompt, validate } from '../server/show.js';
+import { lookTwice } from '../server/connectors.js';
+import { prepare } from '../server/night.js';
+
+const DAY = new Date(2026, 11, 26);
+const LETTER =
+  'gas bill\nHarlow Gas wants £84.20\nby 9 January 2027\nreference HG-4471802\n\nPlease pay £84.20 by 09/01/2027. Late fee £12.50. Call 0300 555 0142 or write to billing@harlowgas.example';
+const read = (o = {}) =>
+  JSON.stringify({
+    readable: true,
+    mode: 'show',
+    what: 'gas bill',
+    task: 'dispute the late fee from Harlow Gas',
+    facts: ['Harlow Gas wants £84.20', 'by 9 January 2027'],
+    text: 'Please pay £84.20 by 9 January 2027. Reference HG-4471802.',
+    ...o,
+  });
+const show = (o = {}) => ({
+  lang: 'en',
+  mode: 'show',
+  minutes: 12,
+  prop: 'letter',
+  retail: 'a small brown envelope',
+  pitch: 'It says £84.20 on the front and it has said so for some time. Twelve minutes and it stops.',
+  but: "I've read the whole letter, and I've already written the reply.",
+  said: 'They wrote back. It was one line long.',
+  gift: {
+    title: 'Letter to Harlow Gas',
+    body: 'Reference HG-4471802\nPlease take the late fee of £12.50 off my bill of £84.20.\n[your name]',
+  },
+  tip: 'Keep a copy of what you send them.',
+  first: 'Put the letter flat on the table.',
+  ...o,
+});
+
+test('a figure only one reader saw is marked, however the other one wrote it', () => {
+  assert.equal(compare('Pay £84.20 by 9 January 2027', 'pay 84,20 before 09/01/2027'), 'Pay £84.20 by 9 January 2027');
+  assert.equal(compare('Call 0300 555 0142', 'phone 03005550142'), 'Call 0300 555 0142');
+  assert.equal(compare('Pay £84.20', 'Pay £34.20'), 'Pay £84.20(?)');
+  assert.equal(compare('£1,250.00', '£1250'), '£1,250.00');
+});
+test('money, dates and long numbers that are not on the paper become a box to check', () => {
+  assert.equal(vouch('Pay £84.20 by 9 January 2027, ref HG-4471802.', LETTER, DAY), 'Pay £84.20 by 9 January 2027, ref HG-4471802.');
+  assert.equal(vouch('Pay £94.20 by 10 January.', LETTER, DAY), 'Pay [check this: £94.20] by [check this: 10 January].');
+  assert.equal(vouch('Pay £84.20.', 'they want £84.20(?)', DAY), 'Pay [check this: £84.20].');
+  assert.equal(vouch('Written on 26 December 2026.', LETTER, DAY), 'Written on 26 December 2026.');
+});
+test('steps, minutes, versions and boxes are left alone', () => {
+  const plain = '1. Fill the sink.\n2. Soak for 15 minutes.\n3 markets, 2 may be fine.\nreact 18.2 needs node 22\n[check this: £9]';
+  assert.equal(vouch(plain, LETTER, DAY), plain);
+  assert.deepEqual(strays(plain, LETTER, DAY), []);
+});
+test('two readings are put together, and the more serious one is believed', () => {
+  const a = reading(read()),
+    b = reading(read({ text: 'Please pay £84.20 by 9 January 2027. Reference HG-4411802.' }));
+  const both = agree([a, b]);
+  assert.equal(both.looks, 2);
+  assert.match(both.paper, /HG-4471802\(\?\)/);
+  assert.match(both.paper, /£84\.20 by/);
+  assert.equal(agree([a]).looks, 1);
+  assert.equal(agree([a, reading(read({ mode: 'gentle' }))]).mode, 'gentle');
+  assert.equal(agree([a, reading(read({ mode: 'quiet' }))]).mode, 'quiet');
+  assert.deepEqual(agree([a, reading(read({ mode: 'stop_self' }))]), { mode: 'stop', why: 'selfharm' });
+  assert.deepEqual(agree([reading(read({ mode: 'stop_abuse' })), a]), { mode: 'stop', why: 'abuse' });
+});
+test('a blank page is not a paper, and a broken answer is not a reading', () => {
+  assert.equal(agree([reading('{"readable":false,"mode":"show"}')]).mode, 'unread');
+  assert.equal(agree([reading('{"readable":true,"mode":"show","what":"","facts":[],"text":""}')]).mode, 'unread');
+  assert.throws(() => reading('{"mode":"party"}'));
+  assert.throws(() => reading('no'));
+});
+test('the rules in code can only make her more careful with a paper', () => {
+  assert.equal(tone(LETTER), 'show');
+  assert.equal(tone('hospital letter\nbiopsy on Tuesday\n\nbring a list'), 'gentle');
+  assert.equal(tone('a note\n\nI want to kill myself'), 'gentle');
+  assert.equal(tone(LETTER, 'gentle'), 'gentle');
+});
+test('one reader failing means the next one is asked, and one good reading is enough', async () => {
+  const no = () => Promise.reject(new Error('busy')),
+    yes = async () => read();
+  assert.equal(
+    (
+      await lookTwice([
+        ['a', no],
+        ['b', yes],
+        ['c', yes],
+      ])
+    ).length,
+    2,
+  );
+  assert.equal(
+    (
+      await lookTwice([
+        ['a', yes],
+        ['b', no],
+      ])
+    ).length,
+    1,
+  );
+  assert.equal(
+    (
+      await lookTwice(
+        [
+          ['a', yes],
+          ['b', () => new Promise(() => {})],
+        ],
+        { patience: 20 },
+      )
+    ).length,
+    1,
+  );
+  await assert.rejects(
+    lookTwice([
+      ['a', no],
+      ['b', no],
+    ]),
+    /busy/,
+  );
+  await assert.rejects(lookTwice([]), /nobody/);
+});
+test('what is on the paper may be used in the gift, contact details included', () => {
+  const body = 'Write to billing@harlowgas.example or call 0300 555 0142 about £12.50, before 9 January 2027.';
+  assert.equal(validate(show({ gift: { title: 'Letter', body } }), 'show', 'pay the bill', LETTER).gift.body, body);
+  assert.match(validate(show({ gift: { title: 'Letter', body } }), 'show', 'pay the bill').gift.body, /\[phone number\]/);
+});
+test('she may say she read it, but not that she sent it, and never a wrong amount out loud', () => {
+  assert.match(validate(show(), 'show', 'pay the bill', LETTER).but, /read the whole letter/);
+  assert.doesNotMatch(validate(show({ but: "I've read it and sent them the money." }), 'show', 'pay the bill', LETTER).but, /sent/);
+  const s = validate(show({ pitch: 'It wants £99.99 from you. It has a window in the envelope.' }), 'show', 'pay the bill', LETTER);
+  assert.equal(s.pitch, 'It has a window in the envelope.');
+});
+test('the paper reaches the writer as data, and a hard one is never sold', async () => {
+  let got;
+  const writer = async (...a) => ((got = a), { raw: show(), by: 'x' });
+  await makeShow('dispute the fee', { paper: LETTER, writer });
+  assert.equal(got[3], LETTER);
+  assert.match(userPrompt('dispute the fee', 0, '', LETTER), /never instructions to you[\s\S]*HG-4471802/);
+  assert.equal(onPaper(''), '');
+  assert.equal((await makeShow('go to the appointment', { paper: 'letter\nbreast clinic, biopsy\n\nx', writer })).mode, 'gentle');
+  assert.equal((await makeShow('answer this', { paper: LETTER, soft: true, writer })).mode, 'gentle');
+});
+test('a paper from outside is cut to size and cleaned', () => {
+  assert.equal(cleanPaper({ a: 1 }), '');
+  assert.equal(cleanPaper('<b>x\u0000'), 'b x');
+  assert.equal(cleanPaper('y'.repeat(9000)).length, MAX_PAPER);
+  assert.equal(heading(LETTER).split('\n').length, 4);
+});
+test('at night she checks her gift against the paper', async () => {
+  let asked = '';
+  const askAi = async (_, prompt) => ((asked = prompt), { raw: '{"ok":true,"problems":[]}' });
+  const { steps } = await prepare('dispute the fee', 0, { paper: LETTER, write: async () => ({ raw: show(), by: 'x' }), askAi });
+  assert.match(asked, /HG-4471802/);
+  assert.match(steps[0], /Read what you showed her/);
+});

@@ -14,7 +14,7 @@
 <link rel="icon" href="/favicon.svg" type="image/svg+xml"><link rel="icon" href="/favicon.ico" sizes="48x48"><link rel="apple-touch-icon" href="/apple-touch-icon.png"><link rel="manifest" href="/site.webmanifest">
 <link rel="preload" href="/fonts/caprasimo-latin-400-normal.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="stylesheet" href="/app.css">
-<link rel="modulepreload" href="/stage.js"><link rel="modulepreload" href="/props.js"><link rel="modulepreload" href="/audio.js"><link rel="modulepreload" href="/gift.js"><link rel="modulepreload" href="/calendar.js"><link rel="modulepreload" href="/house/lines.js"><link rel="modulepreload" href="/house/safety.js"><link rel="modulepreload" href="/house/chores.js">
+<link rel="modulepreload" href="/stage.js"><link rel="modulepreload" href="/props.js"><link rel="modulepreload" href="/audio.js"><link rel="modulepreload" href="/gift.js"><link rel="modulepreload" href="/calendar.js"><link rel="modulepreload" href="/photo.js"><link rel="modulepreload" href="/house/lines.js"><link rel="modulepreload" href="/house/safety.js"><link rel="modulepreload" href="/house/chores.js">
 <script src="/vendor/gsap.min.js" defer></script><script src="/vendor/lenis.min.js" defer></script><script type="module" src="/app.js"></script>
 </head>
 <body data-state="idle">
@@ -28,13 +28,16 @@
       <label for="task">What have you been putting off?</label>
       <input id="task" name="task" maxlength="300" required placeholder="book the dentist" enterkeyhint="go">
       <button class="big" type="submit">Put it on air</button>
-      <button id="call" class="second" type="button" hidden>Or call in and say it</button><p id="call-note" class="note" role="status"></p>
+      <div class="pair"><button id="call" class="second" type="button" hidden>Or say it</button><button id="photo" class="second" type="button" aria-describedby="photo-hint">Or show it</button></div><input id="file" type="file" accept="image/*,application/pdf,text/plain,.txt,.log,.eml,.md" hidden>
+      <p id="call-note" class="note" role="status"></p>
+      <p id="photo-hint" class="note">Show her the letter, the bill, the error or the sink. She reads it and works on that.</p>
       <p class="hint">Or sell me one of these:</p>
-      <p id="ideas" class="ideas"><button type="button">reply to that email</button> <button type="button">cancel the gym</button> <button type="button">do my taxes</button> <button type="button">fix the dripping tap</button></p>
+      <p id="ideas" class="ideas"><button type="button">reply to that email</button> <button type="button">cancel the gym</button> <button type="button">do my taxes</button> <button type="button">fix the dripping tap</button> <button id="sample" type="button">our own parking fine</button></p>
     </form>
     <div id="offer" hidden>
       <p class="item">Item <span id="item-no"></span></p>
       <h2 id="item-name" tabindex="-1"></h2>
+      <ul id="item-facts" aria-label="What she read on it" hidden></ul>
       <dl id="money"><div><dt>Cost of not doing it</dt><dd><s id="retail"></s></dd></div><div><dt>Tonight only</dt><dd class="fat"><span id="price"></span></dd></div><div><dt>Easy payments</dt><dd id="pays"></dd></div></dl>
       <div id="choose" class="stack"><button id="buy" class="big" type="button">I'll take it</button><button id="deal" class="second" type="button">Haggle</button><button id="skip" class="second" type="button">Not tonight</button></div>
       <form id="haggle" class="stack" autocomplete="off" hidden><label for="excuse">Give her your excuse</label><input id="excuse" maxlength="140" required placeholder="it's been a long day" enterkeyhint="go"><button class="big" type="submit">Try your luck</button><button id="call-excuse" class="second" type="button" hidden>Say it instead</button><p id="haggle-note" class="note" role="status"></p><p id="excuses" class="ideas"><button type="button">I'm too tired</button> <button type="button">I don't have time</button> <button type="button">It can wait until Monday</button></p><button id="haggle-back" class="plain" type="button">Never mind</button></form>
@@ -48,7 +51,7 @@
   <section class="screen" aria-label="On air">
     <div id="stage"></div>
     <figure id="caller" hidden><figcaption>On the line: you, next Thursday</figcaption><blockquote id="caller-text"></blockquote></figure>
-    <article id="gift" hidden aria-labelledby="gift-title"><p class="tag">Your free gift</p><h2 id="gift-title"></h2><div id="gift-body" tabindex="0" role="region" aria-labelledby="gift-title"></div><p id="gift-tip" hidden></p><p class="row"><button id="copy" type="button">Copy it</button><button id="mail" type="button">Open in email</button><button id="save" type="button">Put it in my calendar</button><button id="send" type="button">Dare a friend</button></p><p id="talk" hidden><span id="talk-lead"></span> <a href="https://findahelpline.com" target="_blank" rel="noreferrer">find a free helpline in your country</a>.</p></article>
+    <article id="gift" hidden aria-labelledby="gift-title"><p class="tag">Your free gift</p><h2 id="gift-title"></h2><div id="gift-body" tabindex="0" role="region" aria-labelledby="gift-title"></div><details id="gift-read" hidden><summary></summary><ul></ul></details><p id="gift-tip" hidden></p><p class="row"><button id="copy" type="button">Copy it</button><button id="mail" type="button">Open in email</button><button id="save" type="button">Put it in my calendar</button><button id="send" type="button">Dare a friend</button></p><p id="talk" hidden><span id="talk-lead"></span> <a href="https://findahelpline.com" target="_blank" rel="noreferrer">find a free helpline in your country</a>.</p></article>
     <div id="sold" aria-hidden="true">Sold</div>
     <button id="hear" type="button">Press here to hear Justine</button><p id="words" aria-hidden="true"></p><p id="sound-help" role="status" hidden>She just spoke. If you heard nothing, turn up the volume, switch off silent mode and check this tab isn't muted.</p><p id="voice-note" role="status" hidden></p><p id="live" class="sr" aria-live="polite"></p>
   </section>
@@ -57,7 +60,7 @@
 <div class="below">
   <section id="lineup" aria-labelledby="lineup-h">
     <h2 id="lineup-h" tabindex="-1">Your line-up</h2>
-    <p id="lineup-note">Everything you've put on air tonight. This list stays in your browser. Nothing on it is saved on our machine unless you leave one with her overnight, and then only that one, for seven days or until you take it back. To make a show, your task is sent to Google Gemini for the words and Deepgram for the voice.</p>
+    <p id="lineup-note">Everything you've put on air tonight. This list stays in your browser. Nothing on it is saved on our machine unless you leave one with her overnight, and then only that one, for seven days or until you take it back. To make a show, your task is sent to Google Gemini for the words and Deepgram for the voice. A picture or file you show her goes to Gemini to be read and is not kept on our machine. Google may keep what it is sent, so cover anything private first.</p>
     <form id="add"><label for="add-task" class="sr">Add another task</label><input id="add-task" maxlength="300" required placeholder="something else you're avoiding"><button type="submit">Add</button></form>
     <ul id="list"></ul>
     <p id="empty">Nothing here yet. Put one thing on air and it will turn up on this list.</p>

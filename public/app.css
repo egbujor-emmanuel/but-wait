@@ -65,7 +65,7 @@ s{text-decoration-thickness:2px;text-decoration-color:var(--tomato)}
 .ticker :focus-visible{outline-color:var(--butter);outline-offset:-5px}
 
 .note{font:500 18px/1.25 var(--cg)}.note:empty{display:none}
-#order #call{margin:-12px 0 12px}#order #call-note{margin-bottom:14px}.live{background:var(--tomato)!important;color:#fff}
+.pair{display:flex;gap:10px;margin:-12px 0 10px}.pair .second{flex:1 1 0;padding:6px 8px}.pair:has(.live) :not(.live){display:none}#order .note{margin-bottom:14px}#order #call-note:not(:empty)+#photo-hint{display:none}#item-facts,#gift-read ul{padding-left:1.1em;font-size:16px;line-height:1.35;overflow-wrap:anywhere}#gift-read{margin-top:10px;padding-top:9px;border-top:2px solid var(--ink)}#gift:has(#gift-read[open]) #gift-tip{display:none}@media (min-width:821px) and (min-aspect-ratio:1/1){#gift:has(#gift-read[open]){max-height:80%}#gift-read ul{max-height:6.9em;overflow:auto}}#gift-read summary{font:700 18px/1.25 var(--cg);cursor:pointer;min-height:26px}.live{background:var(--tomato)!important;color:#fff}
 #haggle{gap:12px}#haggle label{font:400 26px/1.12 var(--fat)}#haggle .plain{align-self:flex-start}
 #talk{margin-top:12px;font-size:16px}
 .bulb{animation:blink 1.6s steps(1) infinite}.b1{animation-delay:-.4s}.b2{animation-delay:-.8s}.b3{animation-delay:-1.2s}#nose{animation:blink 1.6s steps(1) infinite}

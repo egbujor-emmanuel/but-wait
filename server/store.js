@@ -81,12 +81,15 @@ export function shelf(file, empty, { backup = true } = {}) {
 const owner = shelf('owner.json', EMPTY);
 export const { read, update } = owner;
 
-export const add = text => {
+export const add = (text, { paper = '', soft = false } = {}) => {
   const t = cleanTask(text);
   if (!t) throw new Error('empty task');
   return update(s => ({
     ...s,
-    tasks: [...s.tasks, { id: randomUUID(), text: t, added: Date.now(), skips: 0, status: 'waiting', show: null }],
+    tasks: [
+      ...s.tasks,
+      { id: randomUUID(), text: t, ...(paper ? { paper, soft } : {}), added: Date.now(), skips: 0, status: 'waiting', show: null },
+    ],
   }));
 };
 const change = (id, f) => update(s => ({ ...s, tasks: s.tasks.map(t => (t.id === id ? f(t) : t)) }));

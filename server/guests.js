@@ -14,14 +14,16 @@ const save = f => change(s => ({ guests: f(fresh(s.guests)) }));
 const swap = (h, f) => save(list => list.map(g => (g.h === h ? f(g) : g)));
 
 /** Keeps one task and hands back the only key to it, or null when every place is taken. */
-export async function leave({ task, skips = 0, last = '' }) {
+export async function leave({ task, skips = 0, last = '', paper = '', soft = false }) {
   const key = randomBytes(16).toString('base64url'),
     text = cleanTask(task);
   if (!text) throw new Error('empty task');
   let kept = false;
   await save(list => {
     kept = list.length < MOST;
-    return kept ? [...list, { h: print(key), task: text, skips, last, added: Date.now(), show: null, steps: [], caught: [] }] : list;
+    return kept
+      ? [...list, { h: print(key), task: text, paper, soft, skips, last, added: Date.now(), show: null, steps: [], caught: [] }]
+      : list;
   });
   return kept ? key : null;
 }

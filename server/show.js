@@ -1,6 +1,7 @@
 import { triage, ordinary, wary, harmlessExcuse, isStop, STOP, scrub, namesHelp, callsHelp } from './safety.js';
 import { houseShow, houseHaggle, tongue, PROPS } from './house.js';
 import { script } from './lines.js';
+import { cleanPaper, onPaper, strays, vouch, tone } from './paper.js';
 
 export const MAX_TASK = 300;
 const cut = (s, n) => {
@@ -60,8 +61,8 @@ export const SCHEMA = {
 };
 
 const today = () => new Date().toLocaleDateString('en-GB', { day: 'numeric', month: 'long', year: 'numeric' });
-export const userPrompt = (task, skips = 0, last = '') =>
-  `Today is ${today()}.\nTask: """${task}"""${skips ? `\nThe viewer has passed on this ${skips} time${skips > 1 ? 's' : ''}. Say so cheerfully, and make the first step even smaller.` : ''}${last ? `\nLast time you said: """${last}"""\nThis one must sell it for a completely different reason. Reuse none of its opening words, images or jokes.` : ''}`;
+export const userPrompt = (task, skips = 0, last = '', paper = '') =>
+  `Today is ${today()}.\nTask: """${task}"""${skips ? `\nThe viewer has passed on this ${skips} time${skips > 1 ? 's' : ''}. Say so cheerfully, and make the first step even smaller.` : ''}${last ? `\nLast time you said: """${last}"""\nThis one must sell it for a completely different reason. Reuse none of its opening words, images or jokes.` : ''}${onPaper(paper)}`;
 
 // She has only ever written words. Anything else she says she did, or says she was told, is not true, so it does not go on air.
 const DID = new RegExp(
@@ -114,9 +115,13 @@ const flat = s =>
     .replace(/[\u0300-\u036f]/g, '')
     .replace(/[’‘]/g, "'");
 const untrue = s => DID.test(flat(s)) || TOLD.test(s);
-export const honest = (but, title, lang = 'en') => (untrue(but) ? script(lang).wrote(title.replace(/[.!]+$/, '')) : but);
+// With a paper in front of her, "I've read it" is the one thing she really did besides writing.
+const READ_IT = /\bi(?:'ve| have)(?: already| actually| even| just)? read(?: (?:it|them|this|that))?\b/gi;
+const untrueOf = source => s => untrue(flat(s).replace(READ_IT, "i've looked")) || strays(s, source).length > 0;
+export const honest = (but, title, lang = 'en', bad = untrue) => (bad(but) ? script(lang).wrote(title.replace(/[.!]+$/, '')) : but);
 // Drops a sentence that isn't true or is worn out, as long as something is left to say.
-const sentences = s => s.match(/[^.!?。！？]+[.!?。！？]+["”']?\s*|[^.!?。！？]+$/g) || [s];
+// A dot inside £84.20 or a web address ends nothing.
+const sentences = s => s.match(/(?:[^.!?。！？]|\.(?=[\p{L}\d]))+(?:[.!?。！？]+["”']?\s*|$)/gu) || [s];
 export function trim(s, bad = untrue) {
   const all = sentences(s),
     ok = all.filter(x => !bad(x) && !WORN.test(x.trim()));
@@ -128,10 +133,14 @@ const ENGLISH = /\b(?:i've|i have|already|the|you|your)\b/gi;
 
 const WHY = { stop_other: 'violence', stop_abuse: 'abuse', stop_spy: 'spying' };
 // If she says a time out loud, it is the time on the price tag.
-const ONES = 'one two three four five six seven eight nine ten eleven twelve thirteen fourteen fifteen sixteen seventeen eighteen nineteen'.split(' ');
+const ONES =
+  'one two three four five six seven eight nine ten eleven twelve thirteen fourteen fifteen sixteen seventeen eighteen nineteen'.split(' ');
 const TENS = 'twenty thirty forty fifty sixty seventy eighty ninety'.split(' ');
 const inWords = n => (n < 20 ? ONES[n - 1] : TENS[Math.floor(n / 10) - 2] + (n % 10 ? `-${ONES[(n % 10) - 1]}` : ''));
-const SPOKEN = new RegExp(`\\b(\\d{1,3}|(?:(?:${TENS.join('|')})(?:[- ](?:${ONES.slice(0, 9).join('|')}))?|${ONES.join('|')}))( minutes?)\\b(?! (?:a|per|each|every) )`, 'gi');
+const SPOKEN = new RegExp(
+  `\\b(\\d{1,3}|(?:(?:${TENS.join('|')})(?:[- ](?:${ONES.slice(0, 9).join('|')}))?|${ONES.join('|')}))( minutes?)\\b(?! (?:a|per|each|every) )`,
+  'gi',
+);
 export function sameTime(pitch, minutes) {
   if ((pitch.match(SPOKEN) || []).length !== 1) return pitch;
   return pitch.replace(SPOKEN, (_, said) => {
@@ -142,19 +151,22 @@ export function sameTime(pitch, minutes) {
 
 // Turns whatever a model returned into a complete show, or throws. minutes always comes out as three equal payments.
 // An answer that was going to be gentle and then broke says so (soft), because no joke may take its place.
-export function validate(raw, forced, task = '') {
+export function validate(raw, forced, task = '', paper = '') {
   const o = typeof raw === 'string' ? JSON.parse(raw.slice(raw.indexOf('{'), raw.lastIndexOf('}') + 1)) : raw;
   if (/^stop/.test(o.mode)) return { mode: 'stop', why: WHY[o.mode] || 'selfharm' }; // unsure means help
   if (o.mode === 'quiet' || forced === 'quiet') return { mode: 'quiet' };
   const mode = forced === 'gentle' || o.mode === 'gentle' ? 'gentle' : 'show';
   try {
-    return complete(o, mode, task);
+    return complete(o, mode, task, paper);
   } catch (e) {
     throw Object.assign(e, { soft: mode === 'gentle' });
   }
 }
-function complete(o, mode, task) {
-  const clip = (s, n) => cut(scrub(s, task), n);
+function complete(o, mode, task, paper) {
+  const source = paper ? `${task}\n${paper}` : task, // what she was really told
+    bad = paper ? untrueOf(source) : untrue,
+    sure = s => (paper ? vouch(s, source) : s);
+  const clip = (s, n) => cut(scrub(s, source), n);
   const least = mode === 'show' ? 6 : 3; // a price of three minutes would leave nothing to haggle over
   const each = Math.ceil(Math.min(90, Math.max(least, Math.round(Number(o.minutes)))) / 3),
     minutes = each * 3;
@@ -168,13 +180,13 @@ function complete(o, mode, task) {
     minutes,
     prop: PROPS.includes(o.prop) ? o.prop : 'box',
     retail: clip(o.retail, 60),
-    pitch: mode === 'show' ? sameTime(trim(clip(o.pitch, 420)), minutes) : trim(clip(o.pitch, 420)),
-    but: but && honest(but, title, lang),
+    pitch: mode === 'show' ? sameTime(trim(clip(o.pitch, 420), bad), minutes) : trim(clip(o.pitch, 420), bad),
+    but: but && honest(but, title, lang, bad),
     said: mode === 'gentle' ? '' : trim(clip(o.said, 170), () => false), // the testimonial is from someone who did do it
-    gift: { title, body: known(lines(scrub(o.gift?.body, task)), task).slice(0, 1800) },
-    first: clip(o.first, 200),
+    gift: { title, body: sure(known(lines(scrub(o.gift?.body, source)), source)).slice(0, 1800) },
+    first: sure(clip(o.first, 200)),
   };
-  const lifted = liftTip(s.gift.body, known(clip(o.tip, 170), task).trim());
+  const lifted = liftTip(s.gift.body, sure(known(clip(o.tip, 170), source)).trim());
   s.gift = { title, ...lifted };
   const need = [s.pitch, s.gift.title, s.gift.body, s.first, ...(mode === 'show' ? [s.but, s.said, s.retail] : [])];
   if (!Number.isFinite(minutes) || need.some(x => !x) || s.gift.body.length < 40)
@@ -201,16 +213,18 @@ function shelfShow(task, t, skips) {
   return wary(task, lang) ? quietShow(task) : finish(task, { ...houseShow(task, { busy: true, lang }), busy: true }, 'house');
 }
 
-// writer(task, skips, last) -> {raw, by}. It may fail in any way; the viewer always gets a complete show.
-export async function makeShow(input, { skips = 0, last = '', writer = null } = {}) {
+// writer(task, skips, last, paper) -> {raw, by}. It may fail in any way; the viewer always gets a complete show.
+export async function makeShow(input, { skips = 0, last = '', writer = null, paper: shown = '', soft = false } = {}) {
   const task = cleanTask(input) || 'the thing I will not say',
-    t = triage(task);
+    paper = cleanPaper(shown),
+    said = triage(task),
+    t = said === 'show' && (soft || (paper && tone(paper) !== 'show')) ? 'gentle' : said;
   if (isStop(t)) return stop(task, t);
   if (t === 'quiet') return quietShow(task);
   if (writer) {
     try {
-      const { raw, by } = await writer(task, skips, last),
-        s = validate(raw, t, task);
+      const { raw, by } = await writer(task, skips, last, paper),
+        s = validate(raw, t, task, paper);
       return s.mode === 'stop' ? stop(task, s.why, by) : s.mode === 'quiet' ? quietShow(task) : finish(task, s, by);
     } catch (e) {
       console.warn('writer failed, playing the house reel:', e.message);
