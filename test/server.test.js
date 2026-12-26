@@ -1,9 +1,9 @@
 import test, { before, after } from 'node:test'; import assert from 'node:assert/strict'; import { mkdtempSync, readdirSync, readFileSync } from 'node:fs'; import { tmpdir } from 'node:os'; import { join } from 'node:path';
 const dir = mkdtempSync(join(tmpdir(), 'butwait-')); process.env.DATA_DIR = dir;
-const { server } = await import('../server/index.js'); const store = await import('../server/store.js'); const { choose, nightShift, prepare } = await import('../server/night.js'); const { audio } = await import('../server/voice.js');
+const { server } = await import('../server/index.js'); const store = await import('../server/store.js'); const { nightShift, prepare } = await import('../server/night.js'); const { choose } = await import('../server/choose.js'); const { houseLines } = await import('../scripts/record.js'); const { audio } = await import('../server/voice.js');
 let base; before(() => new Promise(r => server.listen(0, '127.0.0.1', () => { base = `http://127.0.0.1:${server.address().port}`; r(); }))); after(() => server.close());
 const post = (p, b, h = {}) => fetch(base + p, { method: 'POST', headers: { 'content-type': 'application/json', ...h }, body: typeof b === 'string' ? b : JSON.stringify(b) });
-test('with every service off, a visitor still gets a show', async () => { const s = await (await post('/api/pitch', { task: 'do my taxes' })).json(); assert.equal(s.mode, 'show'); assert.equal(s.source, 'house'); assert.equal((await fetch(`${base}/api/voice?id=${s.id}&part=pitch`)).status, 204); });
+test('with every service off, a visitor still gets a show', async () => { const s = await (await post('/api/pitch', { task: 'do my taxes' })).json(); assert.equal(s.mode, 'show'); assert.equal(s.source, 'house'); const v = await fetch(`${base}/api/voice?id=${s.id}&part=pitch`); assert.equal(v.status, 200); assert.equal(v.headers.get('content-type'), 'audio/mpeg'); });
 test('visitor tasks are never written to disk', async () => { await post('/api/pitch', { task: 'zebra-secret-task' }); const all = readdirSync(dir, { recursive: true, withFileTypes: true }).filter(f => f.isFile()).map(f => readFileSync(join(f.parentPath, f.name), 'latin1')).join(''); assert.ok(!all.includes('zebra-secret-task')); });
 test('the voice only speaks lines from a real show', async () => { assert.equal((await fetch(`${base}/api/voice?id=nope&part=pitch`)).status, 404); assert.equal((await fetch(`${base}/api/voice?line=constructor&n=0`)).status, 404); });
 test('bad requests get a plain answer, not a crash', async () => { assert.equal((await post('/api/pitch', '{oops')).status, 400); assert.equal((await post('/api/pitch', { task: 'x'.repeat(9000) })).status, 413); assert.equal((await fetch(base + '/..%2f..%2fpackage.json')).status, 404); assert.equal((await fetch(base + '/%')).status, 400); assert.equal((await post('/api/night', { tasks: [] })).status, 400); });
@@ -25,4 +25,14 @@ test('shows pile up to three, and one left unwatched for two nights gets a new p
   for (let i = 0; i < 3; i++) assert.equal((await nightShift()).result, 'show ready');
   assert.equal((await nightShift()).result, '3 shows already waiting');
   const later = await nightShift({ now: Date.now() + 2 * 864e5 }); assert.equal(later.result, 'show ready'); assert.match(later.why, /passed on 1 time/);
+});
+test('every line of the house reel has a recording that ships with the page', async () => {
+  const have = new Set(readdirSync(new URL('../public/voice', import.meta.url))), want = [...(await houseLines()).keys()];
+  assert.ok(want.length > 90); assert.deepEqual(want.filter(f => !have.has(f)), []);
+  assert.equal((await fetch(`${base}/voice/${want[0]}`)).headers.get('content-type'), 'audio/mpeg');
+});
+test('the backup address may call the visitor half of the API, never the owner half', async () => {
+  const pre = p => fetch(base + p, { method: 'OPTIONS', headers: { origin: 'https://elsewhere.example' } });
+  const ok = await pre('/api/pitch'); assert.equal(ok.status, 204); assert.equal(ok.headers.get('access-control-allow-origin'), '*'); assert.equal(ok.headers.get('access-control-allow-credentials'), null);
+  for (const p of ['/api/owner', '/api/owner/sign-in', '/api/owner/add']) assert.equal((await pre(p)).headers.get('access-control-allow-origin'), null);
 });

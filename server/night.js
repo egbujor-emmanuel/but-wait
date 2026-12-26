@@ -3,19 +3,10 @@ import { pathToFileURL } from 'node:url';
 import * as store from './store.js';
 import { makeShow, validate, userPrompt, SYSTEM, SCHEMA } from './show.js';
 import { writer, ask, saveToBox } from './connectors.js';
-import { audio, parts, voiceFor, LINES } from './voice.js';
+import { audio } from './voice.js';
+import { parts, voiceFor, LINES } from './lines.js';
+import { choose } from './choose.js';
 const DAY = 86_400_000, SHELF = 3, STALE = 2 * DAY - DAY / 12; // at most three shows waiting; two nights unwatched is a no
-
-// Which task to work on is decided by rules a person can read, not by the AI.
-export function choose(tasks, now = Date.now()) {
-  const open = tasks.filter(t => t.status === 'waiting' && !t.show);
-  const score = t => (now - t.added) / DAY + t.skips * 2;
-  const pick = [...open].sort((a, b) => score(b) - score(a))[0];
-  if (!pick) return null;
-  const days = Math.floor((now - pick.added) / DAY);
-  const why = pick.skips ? `passed on ${pick.skips} time${pick.skips > 1 ? 's' : ''}, so it gets a new angle` : days ? `waiting longest: ${days} day${days > 1 ? 's' : ''}` : 'next on the list';
-  return { task: pick, why };
-}
 
 const CHECK = `You check a free gift before it goes on air: a draft, script or checklist meant to save someone time on their task. List problems only if they are real: an invented fact, name, number, price, link or law; something useless or off-task; missing brackets around an unknown. JSON: {"ok":true|false,"problems":["..."]}`;
 const CHECK_SCHEMA = { type: 'object', properties: { ok: { type: 'boolean' }, problems: { type: 'array', items: { type: 'string' } } }, required: ['ok', 'problems'] };

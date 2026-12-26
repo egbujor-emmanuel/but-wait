@@ -52,7 +52,7 @@ export function validate(raw, forced) {
   return { ...s, but: s.but && honest(s.but, s.gift.title, s.lang) };
 }
 
-const finish = (task, s, source) => ({ task, source, ...s, payments: { count: 3, minutes: Math.ceil(s.minutes / 3) } });
+export const finish = (task, s, source) => ({ task, source, ...s, payments: { count: 3, minutes: Math.ceil(s.minutes / 3) } });
 
 // writer(task, skips) -> {raw, by}. It may fail in any way; the viewer always gets a complete show.
 export async function makeShow(input, { skips = 0, writer = null } = {}) {

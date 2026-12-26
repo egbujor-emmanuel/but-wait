@@ -12,7 +12,7 @@ export function stop() { try { current?.stop(); } catch { /* already ended */ } 
 
 // A recording is asked for early and kept. If it failed, it is asked for once more when its line comes up.
 export function fetchVoice(url) {
-  const get = () => fetch(url, { signal: AbortSignal.timeout(20000) }).then(r => r.status === 200 ? r.arrayBuffer() : null).catch(() => null);
+  const get = () => Promise.resolve(url).then(u => fetch(u, { signal: AbortSignal.timeout(20000) }).then(r => r.status === 200 ? r.arrayBuffer() : null)).catch(() => null);
   let p = get(), again = false;
   return { take: async () => { const buf = await p; if (buf || again) return buf; again = true; p = get(); return p; } };
 }

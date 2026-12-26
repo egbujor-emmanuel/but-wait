@@ -4,9 +4,11 @@ import { join, extname, normalize } from 'node:path';
 import { randomUUID } from 'node:crypto';
 import { makeShow, cleanTask } from './show.js';
 import { writer, status, warmUp } from './connectors.js';
-import { audio, parts, voiceFor, LINES } from './voice.js';
+import { audio } from './voice.js';
+import { parts, voiceFor, LINES } from './lines.js';
 import * as store from './store.js';
-import { nightShift, choose, prepare } from './night.js';
+import { nightShift, prepare } from './night.js';
+import { choose } from './choose.js';
 
 const PUBLIC = join(import.meta.dirname, '..', 'public');
 const TYPES = { '.html': 'text/html; charset=utf-8', '.css': 'text/css; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.svg': 'image/svg+xml', '.png': 'image/png', '.ico': 'image/x-icon', '.woff2': 'font/woff2', '.webmanifest': 'application/manifest+json', '.txt': 'text/plain; charset=utf-8', '.mp3': 'audio/mpeg' };
@@ -32,8 +34,12 @@ const send = (res, code, body, headers = {}) => { res.writeHead(code, { ...HEAD,
 async function body(req) { let s = ''; for await (const c of req) { s += c; if (s.length > 8000) throw Object.assign(new Error('too long'), { code: 413 }); } try { return s ? JSON.parse(s) : {}; } catch { throw Object.assign(new Error('not JSON'), { code: 400 }); } }
 const cookie = req => /(?:^|;\s*)owner=([^;]+)/.exec(req.headers.cookie || '')?.[1];
 
+// The visitor's half of the API can be called from the backup address. It uses no cookies; the owner's half stays same-site.
+const OPEN = new Set(['/api/health', '/api/pitch', '/api/night', '/api/voice', '/api/log']);
 async function api(req, res, url) {
   const p = url.pathname, m = req.method;
+  if (OPEN.has(p)) res.setHeader('access-control-allow-origin', '*');
+  if (m === 'OPTIONS' && OPEN.has(p)) return send(res, 204, null, { 'access-control-allow-methods': 'GET, POST', 'access-control-allow-headers': 'content-type', 'access-control-max-age': '86400' });
   if (p === '/api/health') return send(res, 200, { ok: true, ...(await status()) });
   if (p === '/api/pitch' && m === 'POST') { const b = await body(req); return send(res, 200, air(await makeShow(b.task, { skips: Math.min(9, Math.max(0, b.skips | 0)), writer: allow(req, 'shows') ? writer : null }))); }
   if (p === '/api/night' && m === 'POST') { // the night shift, on a visitor's own list
@@ -68,9 +74,9 @@ async function files(req, res, url) {
   let p; try { p = normalize(decodeURIComponent(url.pathname)).replace(/^[/\\]+/, ''); } catch { return send(res, 400, { error: 'Bad address.' }); }
   if (!p || p === 'my-channel') p = 'index.html'; else if (!extname(p)) p += '.html';
   // The house reel is also sent to the browser, so a show can start even if this server stops answering.
-  const reel = /^house[\\/](house|safety|show)\.js$/.exec(p);
+  const reel = /^house[\\/](house|safety|show|lines|choose)\.js$/.exec(p);
   const f = reel ? join(import.meta.dirname, reel[1] + '.js') : join(PUBLIC, p); if (!reel && !f.startsWith(PUBLIC)) return send(res, 404, { error: 'Not found.' });
-  try { if (!(await stat(f)).isFile()) throw 0; const long = /[\\/]?(fonts|vendor)[\\/]/.test(p); send(res, 200, req.method === 'HEAD' ? Buffer.alloc(0) : await readFile(f), { 'content-type': TYPES[extname(f)] || 'application/octet-stream', 'cache-control': long ? 'public, max-age=604800' : 'no-cache' }); }
+  try { if (!(await stat(f)).isFile()) throw 0; const long = /[\\/]?(fonts|vendor|voice)[\\/]/.test(p); send(res, 200, req.method === 'HEAD' ? Buffer.alloc(0) : await readFile(f), { 'content-type': TYPES[extname(f)] || 'application/octet-stream', 'cache-control': long ? 'public, max-age=604800' : 'no-cache' }); }
   catch { send(res, 404, { error: 'Nothing on this channel.' }); }
 }
 export const server = http.createServer(async (req, res) => {

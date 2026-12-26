@@ -80,9 +80,13 @@ const GENTLE = { id: 'gentle', prop: 'letter', minutes: 10,
   first: 'Choose one person who could be with you for this, and send them just the word hello.' };
 const AGAIN = ["You've seen it before, and it's back at the same honest price. ", "It came back from the returns desk without a scratch on it. ", "Yes, this again. It has been very patient. "];
 
-export function houseShow(task, { skips = 0, mode = 'show' } = {}) {
-  const r = mode === 'gentle' ? GENTLE : R.find(x => x.re.test(task)) || GENERIC;
+function dress(r, skips, mode) {
   const pitch = mode === 'show' && skips > 0 ? AGAIN[(skips - 1) % AGAIN.length] + r.pitch : r.pitch;
   return { mode, reel: r.id, prop: r.prop, minutes: r.minutes, retail: 'weeks of thinking about it', pitch, but: r.but, said: r.said, gift: { title: r.gift[0], body: r.gift[1] }, first: r.first };
 }
+export function houseShow(task, { skips = 0, mode = 'show' } = {}) {
+  return dress(mode === 'gentle' ? GENTLE : R.find(x => x.re.test(task)) || GENERIC, skips, mode);
+}
+// Every show the reel can play, so each line can be recorded in advance and none is missed.
+export const everyShow = () => [...[...R, GENERIC].flatMap(r => [undefined, ...AGAIN].map((_, skips) => dress(r, skips, 'show'))), dress(GENTLE, 0, 'gentle')];
 export const PROPS = ['box', 'phone', 'letter', 'form', 'laptop', 'sponge', 'wrench', 'shoe', 'book', 'pillow', 'card', 'plant', 'suitcase', 'gift'];

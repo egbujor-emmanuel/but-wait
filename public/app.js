@@ -1,12 +1,19 @@
 import { makeStage } from './stage.js';
+import { LINES, parts, voiceFor, recording } from '/house/lines.js';
 import { unlock, isMuted, setMuted, stop as hush, fetchVoice, sayLine, ding } from './audio.js';
 const $ = id => document.getElementById(id), gsap = window.gsap;
 const still = matchMedia('(prefers-reduced-motion: reduce)').matches, OWNER = location.pathname === '/my-channel';
 const stage = makeStage($('stage'), { still });
-const HOLD = ["Hold the line, caller. I'm fetching it from the back.", "Ooh, that's a good one. Don't touch that dial.", 'Somebody get the good pedestal. We have a caller.'];
+const HOLD = LINES.hold;
+/* ---- where she is: this page asks her Sprite, and carries on alone if it doesn't answer ---- */
+const API = document.querySelector('meta[name=sprite]')?.content || '';
+let up = null; // null: not known yet
+const knock = () => fetch(`${API}/api/health`, { signal: AbortSignal.timeout(8000) }).then(r => r.ok && r.json()).then(j => { up = Boolean(j?.ok); }).catch(() => { up = false; });
+const recorded = (text, voice) => fetchVoice(recording(text, voice).then(f => `/voice/${f}`));
+const line = (kind, n = 0) => recorded(LINES[kind][n], voiceFor('line'));
 const wait = ms => new Promise(r => setTimeout(r, ms));
 const plural = (n, w) => `${n} ${w}${n === 1 ? '' : 's'}`;
-const post = async (path, data, ms = 11000) => { const r = await fetch(path, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(data), signal: AbortSignal.timeout(ms) }); const j = await r.json(); if (!r.ok) throw Object.assign(new Error(j.error || 'No answer'), { status: r.status }); return j; };
+const post = async (path, data, ms = 11000) => { const r = await fetch(API + path, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(data), signal: AbortSignal.timeout(ms) }); const j = await r.json(); if (!r.ok) throw Object.assign(new Error(j.error || 'No answer'), { status: r.status }); return j; };
 
 /* ---- the list: this browser for visitors, the Sprite for the owner ---- */
 const KEY = 'butwait.list';
@@ -48,19 +55,23 @@ function idle(line) { reset(); state('idle'); now = null; show('order'); stage.p
 const toTop = () => scrollTo({ top: 0, behavior: 'instant' });
 
 async function getShow(task, skips) {
-  try { return await post('/api/pitch', { task, skips }); }
-  catch { const { makeShow } = await import('/house/show.js'); return makeShow(task, { skips }); } // the server is gone: play the house reel from this page
+  if (up === false) knock(); // play tonight's show from this page, and see whether she is back for the next one
+  else try { const s = await post('/api/pitch', { task, skips }, 9000); up = true; return s; } catch { up = false; }
+  const { makeShow } = await import('/house/show.js'); return makeShow(task, { skips });
+}
+function voicesFor(s) {
+  const names = s.mode === 'gentle' ? ['pitch', 'first'] : ['pitch', 'price', 'said', 'gift', 'first'], text = s.source === 'house' ? parts(s) : {};
+  return Object.fromEntries(names.map(p => [p, s.source === 'house' ? recorded(text[p], voiceFor(p)) : fetchVoice(`${API}/api/voice?id=${encodeURIComponent(s.id)}&part=${p}`)]));
 }
 async function air(task, id, ready = null) {
   toTop(); const me = reset(), alive = () => me === run, skips = list.find(t => t.id === id)?.skips || 0;
   state('hold'); hide('order'); show('offer', 'ahead'); hide('choose', 'money', 'ahead');
   $('item-no').textContent = String(Math.max(1, list.findIndex(t => t.id === id) + 1)).padStart(3, '0'); $('item-name').textContent = task;
   const n = Math.floor(Math.random() * HOLD.length), asked = ready ? Promise.resolve(ready) : getShow(task, skips);
-  const talk = ready ? Promise.resolve() : say(HOLD[n], fetchVoice(`/api/voice?line=hold&n=${n}`), alive, { patience: 2500 });
+  const talk = ready ? Promise.resolve() : say(HOLD[n], line('hold', n), alive, { patience: 2500 });
   const s = await asked; if (!alive()) return;
   if (s.mode === 'stop') { stopScreen(s); return; }
-  const part = p => s.id ? fetchVoice(`/api/voice?id=${encodeURIComponent(s.id)}&part=${p}`) : null;
-  now = { id, show: s }; const v = Object.fromEntries((s.mode === 'gentle' ? ['pitch', 'first'] : ['pitch', 'price', 'said', 'gift', 'first']).map(p => [p, part(p)])); now.voices = v;
+  const v = voicesFor(s); now = { id, show: s, voices: v };
   await talk; if (!alive()) return;
   state('pitch', s.mode); fill(s);
   if (s.mode === 'gentle') { stage.lights(.42); await say(s.pitch, v.pitch, alive); if (alive()) finale(s, true); return; }
@@ -98,27 +109,37 @@ function startClock() { let left = 120; const draw = () => { $('clock').textCont
 function pass() {
   const { id, show: s } = now, me = reset(); state('later'); show('offer'); hide('money'); stage.product(s.prop || 'box');
   const task = s.task; if (OWNER) owner('skip', { id }); else patch(id, t => ({ skips: t.skips + 1, status: 'waiting' }));
-  toTop(); say("Not tonight? That's fine. I know where you live. In a caring way.", fetchVoice('/api/voice?line=later&n=0'), () => me === run);
+  toTop(); say(LINES.later[0], line('later'), () => me === run);
   after(OWNER ? "It's back on the shelf. Tonight I'll work out a new angle and have another show ready by morning." : "It's back on the shelf, and it will be back on this channel with a completely different pitch.", 'Fine, try me again', () => { unlock(); air(task, id); }, 'Sell me something else', () => idle());
 }
 
 /* ---- the night shift ---- */
+async function nightFor(mine) {
+  if (up !== false) try { return await post('/api/night', { tasks: mine.map(t => ({ text: t.text, skips: t.skips, days: (Date.now() - t.added) / 864e5 })) }, 32000); } catch { up = false; }
+  const [{ choose }, { makeShow }] = await Promise.all([import('/house/choose.js'), import('/house/show.js')]); // same rules, run on this page
+  const { task, why } = choose(mine.map(t => ({ ...t, show: null }))), show = await makeShow(task.text, { skips: task.skips });
+  return { picked: mine.findIndex(t => t.id === task.id), why, show, steps: ['used a show from the shelf, because her Sprite is not answering'] };
+}
 async function night() {
   unlock(); const b = $('night'); b.disabled = true; b.textContent = 'Justine is working on it'; const ol = $('steps'); ol.replaceChildren(); const step = t => { const li = document.createElement('li'); li.textContent = t; ol.append(li); };
   step('Woke up and read your list');
   try {
     if (OWNER) { const j = await owner('night'); const e = j.log[0]; if (e?.why) step(`Picked one: ${e.why}`); (e?.steps || []).forEach(x => step(x[0].toUpperCase() + x.slice(1))); if (e && !e.steps.length) step(e.result); return; }
-    const mine = list.filter(t => t.status === 'waiting').slice(-8), j = await post('/api/night', { tasks: mine.map(t => ({ text: t.text, skips: t.skips, days: (Date.now() - t.added) / 864e5 })) }, 32000), t = mine[j.picked];
+    const mine = list.filter(t => t.status === 'waiting').slice(-8), j = await nightFor(mine), t = mine[j.picked];
     step(`Picked “${t.text}”: ${j.why}`); for (const x of j.steps) { await wait(still ? 0 : 450); step(x[0].toUpperCase() + x.slice(1)); }
     const li = document.createElement('li'), go = document.createElement('button'); go.type = 'button'; go.className = 'second'; go.textContent = 'Your show is ready. Watch it'; go.onclick = () => { unlock(); toTop(); air(t.text, t.id, j.show); }; li.append(go); ol.append(li);
-  } catch { step('The Sprite did not answer. Your list is safe; run it again in a moment.'); }
+  } catch { step('That did not work this time. Your list is safe; run it again in a moment.'); }
   finally { b.disabled = false; b.textContent = 'Run the night shift now'; }
 }
 async function nights() {
   const tb = $('nights'), row = cells => { const tr = document.createElement('tr'); cells.forEach(c => { const td = document.createElement('td'); td.textContent = c; tr.append(td); }); return tr; };
-  try { const j = await fetch('/api/log').then(r => r.json()); if (!j.nights.length) throw 0;
-    tb.replaceChildren(...j.nights.slice(0, 7).map(n => row([new Date(n.at).toLocaleDateString(undefined, { weekday: 'short', day: 'numeric', month: 'short' }), [n.why && `Picked one ${n.why}`, ...n.steps].filter(Boolean).join('. ').replace(/^./, c => c.toUpperCase()) || n.result, `${Math.max(1, Math.round(n.ms / 1000))} s`]))); }
-  catch { tb.replaceChildren(row(['Tonight', 'Her first shift starts at two in the morning.', ''])); }
+  const get = path => fetch(path, { signal: AbortSignal.timeout(9000) }).then(r => { if (!r.ok) throw new Error('no log'); return r.json(); });
+  try {
+    const j = await get(`${API}/api/log`).catch(() => get('/nights.json')); // a saved copy ships with the page
+    if (j.saved) $('nights-note').textContent = `Her Sprite isn't answering right now, so this is the copy saved on ${new Date(j.saved).toLocaleDateString(undefined, { day: 'numeric', month: 'long' })}.`;
+    if (!j.nights.length) { tb.replaceChildren(row(['Tonight', 'Her first shift starts at two in the morning.', ''])); return; }
+    tb.replaceChildren(...j.nights.slice(0, 7).map(n => row([new Date(n.at).toLocaleDateString(undefined, { weekday: 'short', day: 'numeric', month: 'short' }), [n.why && `Picked one ${n.why}`, ...n.steps].filter(Boolean).join('. ').replace(/^./, c => c.toUpperCase()) || n.result, `${Math.max(1, Math.round(n.ms / 1000))} s`])));
+  } catch { tb.replaceChildren(row(['', "The log lives on her Sprite, and it isn't answering right now.", ''])); }
 }
 
 /* ---- ticker ---- */
@@ -137,7 +158,7 @@ $('ideas').onclick = e => { if (e.target.tagName === 'BUTTON') order(e.target.te
 $('add').onsubmit = e => { e.preventDefault(); const t = $('add-task').value.trim(); if (!t) return; $('add-task').value = ''; OWNER ? owner('add', { text: t }) : remember(t); };
 $('buy').onclick = buy; $('skip').onclick = pass; $('ahead').onclick = ahead; $('again').onclick = () => { idle(); $('task').focus(); }; $('stop-back').onclick = () => idle(); $('night').onclick = night;
 const paintSound = () => { $('sound').textContent = isMuted() ? 'Turn sound on' : 'Mute'; $('sound').className = isMuted() ? 'off' : ''; }; paintSound();
-$('sound').onclick = () => { unlock(); setMuted(!isMuted()); paintSound(); if (!isMuted() && document.body.dataset.state === 'idle') { const me = run; say(HOLD[1], fetchVoice('/api/voice?line=hold&n=1'), () => me === run); } }; // hearing her at once proves it works
+$('sound').onclick = () => { unlock(); setMuted(!isMuted()); paintSound(); if (!isMuted() && document.body.dataset.state === 'idle') { const me = run; say(HOLD[1], line('hold', 1), () => me === run); } }; // hearing her at once proves it works
 const flash = (b, t) => { const o = b.dataset.label ||= b.textContent; b.textContent = t; setTimeout(() => { b.textContent = o; }, 1800); };
 const copy = async (b, text) => { try { await navigator.clipboard.writeText(text); flash(b, 'Copied'); } catch { flash(b, 'Select and copy it'); } };
 $('copy').onclick = e => copy(e.target, `${$('gift-title').textContent}\n\n${$('gift-body').textContent}`);
@@ -145,7 +166,7 @@ $('send').onclick = e => copy(e.target, `${location.origin}/#sell=${encodeURICom
 $('save').onclick = () => { const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([`${$('gift-title').textContent}\n\n${$('gift-body').textContent}\n`], { type: 'text/plain' })); a.download = 'free-gift.txt'; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 5000); };
 
 /* ---- start ---- */
-drawList(); idle(); nights(); import('/house/show.js').catch(() => {});
+knock(); drawList(); idle(); nights(); import('/house/show.js').catch(() => {}); import('/house/choose.js').catch(() => {});
 if (location.hash.startsWith('#sell=')) { try { $('task').value = decodeURIComponent(location.hash.slice(6)).slice(0, 140); words('A friend sent you this one. Press the big red button when you feel brave.'); [...$('words').children].forEach(s => s.classList.add('on')); } catch { /* damaged link: an empty form is fine */ } }
 if (!still) { const lenis = new window.Lenis({ autoRaf: false, prevent: n => n.closest?.('#gift-body,.panel') }); gsap.ticker.add(t => lenis.raf(t * 1000)); gsap.ticker.lagSmoothing(0); }
 if (OWNER) { $('lineup-note').textContent = "This list lives on your Sprite. Justine works on one item every night at two."; document.querySelector('#order .hint').textContent = "Three real things is a good start: a form, a message you owe someone, a job around the house. I do one a night, and the show is waiting here in the morning."; $('ideas').hidden = true; $('empty').textContent = 'Nothing here yet. Type your first one at the top.'; document.querySelector('#order .big').textContent = 'Put it on the list';
