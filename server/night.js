@@ -1,49 +1,60 @@
 // The night shift. A Sprite automation wakes the machine, runs this, and lets it go back to sleep.
 import { pathToFileURL } from 'node:url';
 import * as store from './store.js';
-import { makeShow, validate, userPrompt, SYSTEM, SCHEMA } from './show.js';
+import { makeShow, validate, userPrompt, finish, SYSTEM, SCHEMA } from './show.js';
 import { writer, ask, saveToBox } from './connectors.js';
 import { audio } from './voice.js';
 import { parts, voiceFor, LINES } from './lines.js';
 import { choose } from './choose.js';
-const DAY = 86_400_000, SHELF = 3, STALE = 2 * DAY - DAY / 12; // at most three shows waiting; two nights unwatched is a no
+import { openTask } from './open.js';
+const DAY = 86_400_000, SHELF = 3, STALE = 2 * DAY - DAY / 12; // at most three shows waiting; two nights on the shelf is a no
 
-const CHECK = `You check a free gift before it goes on air: a draft, script or checklist meant to save someone time on their task. List problems only if they are real: an invented fact, name, number, price, link or law; something useless or off-task; missing brackets around an unknown. JSON: {"ok":true|false,"problems":["..."]}`;
+const CHECK = `You check a free gift before it goes on air: a draft, script or checklist meant to save someone time on their task. List problems only if they are real: an invented fact, name, number, price, link or law; something useless, obvious or off-task; missing brackets around an unknown. Each problem is one short plain sentence. JSON: {"ok":true|false,"problems":["..."]}`;
 const CHECK_SCHEMA = { type: 'object', properties: { ok: { type: 'boolean' }, problems: { type: 'array', items: { type: 'string' } } }, required: ['ok', 'problems'] };
+const parse = raw => JSON.parse(raw.slice(raw.indexOf('{'), raw.lastIndexOf('}') + 1));
 
-export async function prepare(task, skips, { write = writer, askAi = ask } = {}) {
-  const steps = [];
-  let show = await makeShow(task, { skips, writer: write });
-  steps.push(show.source === 'house' ? 'used the house reel' : `wrote it with ${show.source}`);
-  if (show.source !== 'house' && show.mode === 'show') {
-    try {
-      const { raw } = await askAi(CHECK, `Task: """${task}"""\nGift: """${show.gift.title}\n${show.gift.body}"""`, CHECK_SCHEMA);
-      const v = JSON.parse(raw.slice(raw.indexOf('{'), raw.lastIndexOf('}') + 1));
-      if (v.ok || !v.problems?.length) steps.push('checked the gift: fine');
-      else {
-        const again = await askAi(SYSTEM, `${userPrompt(task, skips)}\nYour last gift had problems. Fix them: ${v.problems.slice(0, 4).join('; ').slice(0, 600)}`, SCHEMA);
-        const s = validate(again.raw, show.mode);
-        if (s.mode !== 'stop') { show = { ...show, ...s, payments: { count: 3, minutes: Math.ceil(s.minutes / 3) } }; steps.push('found a problem in the gift and rewrote it'); }
-      }
-    } catch (e) { steps.push(`could not double-check the gift (${e.message})`); }
-  }
-  return { show, steps };
+// Writes a show, reads its own gift back as a stranger would, and rewrites it once if something is wrong.
+export async function prepare(task, skips, { write = writer, askAi = ask, last = '' } = {}) {
+  const show = await makeShow(task, { skips, last, writer: write });
+  if (show.mode === 'stop') return { show, steps: ['Stopped, because this needs a person and not a show'], caught: [] };
+  if (show.source === 'house') return { show, steps: ['Used a show from the shelf'], caught: [] };
+  const wrote = `Wrote it with ${show.source}`;
+  try {
+    const v = parse((await askAi(CHECK, `Task: """${task}"""\nGift: """${show.gift.title}\n${show.gift.body}"""`, CHECK_SCHEMA)).raw);
+    if (v.ok || !v.problems?.length) return { show, steps: [wrote, 'Checked the gift, and it was fine'], caught: [] };
+    const caught = v.problems.slice(0, 4).map(p => String(p).slice(0, 160)), again = await askAi(SYSTEM, `${userPrompt(task, skips, last)}\nYour last gift had problems. Fix them: ${caught.join('; ')}`, SCHEMA);
+    const s = validate(again.raw, show.mode, task);
+    if (s.mode === 'stop') return { show, steps: [wrote], caught: [] };
+    return { show: finish(show.task, s, again.by || show.source), steps: [wrote, `Found ${caught.length === 1 ? 'a problem' : `${caught.length} problems`} in the gift and rewrote it`], caught };
+  } catch (e) { console.warn('gift check failed:', e.message); return { show, steps: [wrote, 'Could not double-check the gift tonight'], caught: [] }; }
+}
+async function record(show, lang) {
+  let n = 0;
+  for (const [name, text] of Object.entries(parts(show))) { const voice = voiceFor(name, lang); if (!voice) continue; try { await audio(text, { keep: true, voice }); n++; } catch { break; } }
+  return n;
+}
+// The show anyone can watch. It may fail without touching the owner's own.
+async function openShow(started, trigger, deps) {
+  const { episodes = [] } = await store.read(), task = openTask(episodes), { show, steps, caught } = await prepare(task, 0, deps);
+  if (show.source === 'house' || show.mode !== 'show') return null;
+  await record(show, show.lang);
+  await store.setEpisode({ at: started, trigger, task, show, caught, steps }); return task;
 }
 
-export async function nightShift({ force = false, now = Date.now() } = {}) {
-  const started = Date.now();
-  const state = await store.expire(now, STALE);
-  const ready = state.tasks.filter(t => t.status === 'waiting' && t.show).length;
-  const pick = ready >= SHELF && !force ? null : choose(state.tasks, now);
+export async function nightShift({ force = false, now = Date.now(), trigger = 'schedule', open = trigger === 'schedule', deps = {} } = {}) {
+  const started = Date.now(), state = await store.expire(now, STALE), ready = state.tasks.filter(t => t.status === 'waiting' && t.show).length;
+  const pick = ready >= SHELF && !force ? null : choose(state.tasks, now), steps = [];
   for (const l of Object.values(LINES).flat()) await audio(l, { keep: true }).catch(() => {});
-  if (!pick) { const e = { at: started, result: ready ? `${ready} ${ready === 1 ? 'show' : 'shows'} already waiting` : 'nothing on the list', steps: [], ms: Date.now() - started }; await store.log(e); return e; }
-  const { show, steps } = await prepare(pick.task.text, pick.task.skips);
-  let recorded = 0;
-  for (const [name, text] of Object.entries(parts(show))) { const voice = voiceFor(name, show.lang); if (!voice) continue; try { await audio(text, { keep: true, voice }); recorded++; } catch { break; } }
-  if (recorded) steps.push(`recorded ${recorded} voice lines`);
-  if (show.gift) { try { await saveToBox(`But Wait ${new Date(started).toISOString().slice(0, 10)} ${show.gift.title.replace(/[^\w -]/g, '')}.txt`, show.gift.body); steps.push('shipped the gift in a Box'); } catch { /* Box is optional */ } }
-  await store.setShow(pick.task.id, show);
-  const entry = { at: started, result: 'show ready', why: pick.why, by: show.source, steps, ms: Date.now() - started };
+  let result = ready ? `${ready} ${ready === 1 ? 'show' : 'shows'} already waiting` : "Nothing on the owner's list", why, by;
+  if (pick) {
+    const { show, steps: did } = await prepare(pick.task.text, pick.task.skips, { ...deps, last: pick.task.last }), lines = await record(show, show.lang);
+    steps.push(...did, ...(lines ? [`Recorded ${lines} voice lines`] : [])); result = 'show ready'; why = pick.why; by = show.source;
+    if (show.gift) { try { await saveToBox(`But Wait ${new Date(started).toISOString().slice(0, 10)} ${show.gift.title.replace(/[^\w -]/g, '')}.txt`, show.gift.body); steps.push('Shipped the gift in a Box'); } catch { /* Box is optional */ } }
+    await store.setShow(pick.task.id, show, pick.task.skips);
+  }
+  const aired = open ? await openShow(started, trigger, deps).catch(e => { console.warn('open show failed:', e.message); return null; }) : null;
+  if (aired) steps.push(`Made the open show: “${aired}”`);
+  const entry = { at: started, trigger, result, why, by, steps, ms: Date.now() - started };
   await store.log(entry);
   return entry;
 }

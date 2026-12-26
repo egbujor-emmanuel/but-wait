@@ -25,8 +25,9 @@
       <button id="sound" type="button"></button></header>
     <form id="order" autocomplete="off">
       <label for="task">What have you been putting off?</label>
-      <input id="task" name="task" maxlength="140" required placeholder="book the dentist" enterkeyhint="go">
+      <input id="task" name="task" maxlength="300" required placeholder="book the dentist" enterkeyhint="go">
       <button class="big" type="submit">Put it on air</button>
+      <button id="call" class="second" type="button" hidden>Or call in and say it</button><p id="call-note" class="note" role="status"></p>
       <p class="hint">Or sell me one of these:</p>
       <p id="ideas" class="ideas"><button type="button">reply to that email</button> <button type="button">cancel the gym</button> <button type="button">do my taxes</button> <button type="button">fix the dripping tap</button></p>
     </form>
@@ -34,7 +35,8 @@
       <p class="item">Item <span id="item-no"></span></p>
       <h2 id="item-name" tabindex="-1"></h2>
       <dl id="money"><div><dt>Cost of not doing it</dt><dd><s id="retail"></s></dd></div><div><dt>Tonight only</dt><dd class="fat"><span id="price"></span></dd></div><div><dt>Easy payments</dt><dd id="pays"></dd></div></dl>
-      <div id="choose" class="stack"><button id="buy" class="big" type="button">I'll take it</button><button id="skip" class="second" type="button">Not tonight</button></div>
+      <div id="choose" class="stack"><button id="buy" class="big" type="button">I'll take it</button><button id="deal" class="second" type="button">Haggle</button><button id="skip" class="second" type="button">Not tonight</button></div>
+      <form id="haggle" class="stack" autocomplete="off" hidden><label for="excuse">Give her your excuse</label><input id="excuse" maxlength="140" required placeholder="it's been a long day" enterkeyhint="go"><button class="big" type="submit">Try your luck</button><button id="call-excuse" class="second" type="button" hidden>Say it instead</button><p id="haggle-note" class="note" role="status"></p><p id="excuses" class="ideas"><button type="button">I'm too tired</button> <button type="button">I don't have time</button> <button type="button">It can wait until Monday</button></p><button id="haggle-back" class="plain" type="button">Never mind</button></form>
       <div id="after" class="stack" hidden><p id="after-text"></p><div id="timer" hidden><p class="fat" id="clock" role="timer">2:00</p></div><button id="after-main" class="big" type="button"></button><button id="after-other" class="second" type="button"></button></div>
       <button id="ahead" class="second" type="button">Skip to the free gift</button>
       <button id="again" class="plain" type="button">Sell me something else</button>
@@ -44,7 +46,7 @@
   <section class="screen" aria-label="On air">
     <div id="stage"></div>
     <figure id="caller" hidden><figcaption>On the line: you, next Thursday</figcaption><blockquote id="caller-text"></blockquote></figure>
-    <article id="gift" hidden aria-labelledby="gift-title"><p class="tag">Your free gift</p><h2 id="gift-title"></h2><div id="gift-body" tabindex="0" role="region" aria-labelledby="gift-title"></div><p class="row"><button id="copy" type="button">Copy it</button><button id="save" type="button">Download</button><button id="send" type="button">Dare a friend</button></p></article>
+    <article id="gift" hidden aria-labelledby="gift-title"><p class="tag">Your free gift</p><h2 id="gift-title"></h2><div id="gift-body" tabindex="0" role="region" aria-labelledby="gift-title"></div><p class="row"><button id="copy" type="button">Copy it</button><button id="mail" type="button">Open in email</button><button id="save" type="button">Put it in my calendar</button><button id="send" type="button">Dare a friend</button></p><p id="talk" hidden>If you would rather talk to someone, <a href="https://findahelpline.com" target="_blank" rel="noreferrer">find a free helpline in your country</a>.</p></article>
     <div id="sold" aria-hidden="true">Sold</div>
     <button id="hear" type="button">Press here to hear Justine</button><p id="words" aria-hidden="true"></p><p id="sound-help" role="status" hidden>She just spoke. If you heard nothing, turn up the volume, switch off silent mode and check this tab isn't muted.</p><p id="voice-note" role="status" hidden></p><p id="live" class="sr" aria-live="polite"></p>
   </section>
@@ -53,8 +55,8 @@
 <div class="below">
   <section id="lineup" aria-labelledby="lineup-h">
     <h2 id="lineup-h">Your line-up</h2>
-    <p id="lineup-note">Everything you've put on air tonight. This list stays in your browser and is never saved on our machine.</p>
-    <form id="add"><label for="add-task" class="sr">Add another task</label><input id="add-task" maxlength="140" required placeholder="something else you're avoiding"><button type="submit">Add</button></form>
+    <p id="lineup-note">Everything you've put on air tonight. This list stays in your browser and is never saved on our machine. To make a show, your task is sent to Google Gemini for the words and Deepgram for the voice.</p>
+    <form id="add"><label for="add-task" class="sr">Add another task</label><input id="add-task" maxlength="300" required placeholder="something else you're avoiding"><button type="submit">Add</button></form>
     <ul id="list"></ul>
     <p id="empty">Nothing here yet. Put one thing on air and it will turn up on this list.</p>
     <button id="night" class="big" type="button" hidden>Run the night shift now</button>
@@ -62,8 +64,9 @@
   </section>
   <section id="shift" aria-labelledby="shift-h">
     <h2 id="shift-h">While you sleep</h2>
-    <p>Justine lives on a small computer called a Sprite. At two every morning it wakes up, picks the task its owner has dodged the hardest, does the first piece of the work, checks it, records the show and goes back to sleep.</p>
-    <p id="nights-note">These are her real nights on the owner's channel. The task names stay private.</p>
+    <p>Justine lives on a small computer called a Sprite. At two every morning it wakes up, picks the task its owner has dodged the hardest, does the first piece of the work, checks it, records the show and goes back to sleep. Then she makes one more, for everybody.</p>
+    <div id="episode" hidden><h3>Last night's open show</h3><p class="ep"><b id="ep-task"></b><small id="ep-when"></small></p><div id="ep-why"><p>She read her own first draft back and sent it back to herself, because:</p><ul id="ep-caught"></ul></div><button id="ep-watch" class="second" type="button">Watch it</button></div>
+    <p id="nights-note">Every night she has worked by herself. The owner's own tasks stay private.</p>
     <table><thead><tr><th scope="col">Night</th><th scope="col">What she did</th><th scope="col">Took</th></tr></thead><tbody id="nights"></tbody></table>
   </section>
 </div>

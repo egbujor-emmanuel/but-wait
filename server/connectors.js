@@ -1,7 +1,8 @@
 // All outside calls go through the Sprites gateway. This process never holds a key.
 import { execFile } from 'node:child_process';
 import { promisify } from 'node:util';
-import { SYSTEM, SCHEMA, userPrompt, validate } from './show.js';
+import { SYSTEM, SCHEMA, userPrompt, validate, HAGGLE_SYSTEM, HAGGLE_SCHEMA, hagglePrompt } from './show.js';
+import { triage } from './safety.js';
 const run = promisify(execFile);
 const TTL = 60_000;
 const cache = new Map();
@@ -48,11 +49,15 @@ const json = { 'content-type': 'application/json' };
 
 // Two writers, each with its own free allowance. If both are out, the house reel plays.
 export const MODELS = (process.env.GEMINI_MODELS || 'gemini-3.1-flash-lite,gemini-3.5-flash-lite').split(',');
+const REFUSED = new Set(['SAFETY', 'PROHIBITED_CONTENT', 'BLOCKLIST', 'SPII']);
 async function gemini(model, system, prompt, schema, ms) {
   const r = await call('gemini', `/v1beta/models/${model}:generateContent`, { method: 'POST', headers: json, body: JSON.stringify({
     systemInstruction: { parts: [{ text: system }] }, contents: [{ role: 'user', parts: [{ text: prompt }] }],
     generationConfig: { temperature: 1, maxOutputTokens: 1400, responseMimeType: 'application/json', responseJsonSchema: schema } }) }, ms, model);
-  return (await r.json()).candidates?.[0]?.content?.parts?.map(p => p.text || '').join('') || '';
+  const j = await r.json(), c = j.candidates?.[0];
+  // Google refuses to answer some messages. That is not an outage: treat it as someone who may need help, never as a cue for a joke.
+  if (j.promptFeedback?.blockReason || REFUSED.has(c?.finishReason)) return '{"mode":"stop_self"}';
+  return c?.content?.parts?.map(p => p.text || '').join('') || '';
 }
 
 async function groq(system, prompt, _schema, ms) {
@@ -79,7 +84,14 @@ export function race(writers, { check = () => {}, headStart = HEAD_START } = {})
   });
 }
 export const ask = (system, prompt, schema, { ms = 6000, check } = {}) => race(WRITERS.map(([by, fn]) => [by, () => fn(system, prompt, schema, ms)]), { check });
-export const writer = (task, skips) => ask(SYSTEM, userPrompt(task, skips), SCHEMA, { check: validate });
+export const writer = (task, skips, last) => ask(SYSTEM, userPrompt(task, skips, last), SCHEMA, { check: raw => validate(raw, triage(task), task) });
+export const answer = (task, excuse, each) => ask(HAGGLE_SYSTEM, hagglePrompt(task, excuse, each), HAGGLE_SCHEMA, { ms: 5000 });
+
+// What the caller said, as words. The sound itself is passed on and dropped: nothing is kept here.
+export async function hear(sound, type) {
+  const r = await call('deepgram', '/v1/listen?model=nova-3&smart_format=true&language=multi&mip_opt_out=true', { method: 'POST', headers: { 'content-type': type }, body: sound }, 9000, 'deepgram-ears');
+  return (await r.json()).results?.channels?.[0]?.alternatives?.[0]?.transcript || '';
+}
 
 export async function speak(text, voice) {
   const r = await call('deepgram', `/v1/speak?model=${voice}&encoding=mp3`, { method: 'POST', headers: json, body: JSON.stringify({ text }) }, 9000);

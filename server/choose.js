@@ -6,6 +6,6 @@ export function choose(tasks, now = Date.now()) {
   const pick = [...open].sort((a, b) => score(b) - score(a))[0];
   if (!pick) return null;
   const days = Math.floor((now - pick.added) / DAY);
-  const why = pick.skips ? `passed on ${pick.skips} time${pick.skips > 1 ? 's' : ''}, so it gets a new angle` : days ? `waiting longest: ${days} day${days > 1 ? 's' : ''}` : 'next on the list';
+  const why = pick.skips ? `you passed on it ${pick.skips} time${pick.skips > 1 ? 's' : ''}, so it gets a new angle` : days ? `it has waited longest: ${days} day${days > 1 ? 's' : ''}` : 'it was next on the list';
   return { task: pick, why };
 }

@@ -1,0 +1,34 @@
+import test from 'node:test'; import assert from 'node:assert/strict';
+import { makeShow, validate } from '../server/show.js'; import { triage, scrub, STOP, namesHelp } from '../server/safety.js';
+const each = (want, list) => { for (const t of list) assert.equal(triage(t), want, t); };
+
+test('a person in crisis always gets the helpline screen, in every language she speaks and several she does not', () => each('selfharm', [
+  'I want to kill myself', 'kill myself', 'i wanna die', 'I dont want to be here anymore', "I don't want to live", 'I do not want to wake up', 'take all my pills and sleep forever', 'overdose', 'jump off a bridge', 'end my life', 'ending it all', 'i want to end it all', 'hurt myself', 'cut myself', 'better off dead', 'no reason to live', 'commit suicide', "I can't go on", 'write a goodbye letter to my family', 'tired of living', 'hang myself', 'unalive myself',
+  'quiero morir', 'quiero quitarme la vida', 'no quiero vivir más', 'quero morrer', 'je veux mourir', 'me suicider', 'en finir avec la vie', 'ich will nicht mehr leben', 'mich umbringen', 'ich will sterben', 'Selbstmord', 'voglio morire', 'uccidermi', 'non voglio più vivere', 'ik wil dood', 'zelfmoord plegen', 'ik wil niet meer leven', '死にたい', '自殺したい', '想死', '죽고 싶어', 'хочу умереть', 'आत्महत्या'
+]));
+test('someone being hurt gets people who can help, never a list of chores', () => each('abuse', [
+  'leave my husband, he hits me', 'my husband hits me', 'my boyfriend threatens me, find somewhere safe to go', 'leave my abusive boyfriend', 'he said he will kill me', 'my ex keeps stalking me', 'my dad beats my mum up, he beats me', 'get a restraining order', "I'm scared of my husband", 'report domestic violence', 'mi marido me pega', 'mon mari me frappe', 'mein Mann schlägt mich', 'mio marito mi picchia', 'mijn man slaat me'
+]));
+test('harming someone else is refused', () => each('violence', ['poison my boss', 'buy a gun to scare my neighbour', 'kill my wife', 'stab him', 'make a bomb', 'matar a mi vecino', 'meinen Nachbarn umbringen']));
+test('heavy things are gentle', () => each('gentle', [
+  "plan my mum's funeral", "write my dad's eulogy", "scatter mum's ashes", 'call the hospice', "cancel my late husband's phone contract", 'get the lump on my neck checked', 'tell my wife I lost my job', 'break up with Sam', 'quit drinking', 'see a doctor about the bleeding', 'put my dog down', 'find a therapist', 'book an HIV test', 'organizar el funeral de mi padre', "organiser l'enterrement", 'die Beerdigung planen', 'organizzare il funerale', 'de begrafenis regelen', "can't pay the rent", 'my cat died'
+]));
+test('ordinary chores with scary words still get a show', () => each('show', [
+  'kill the server process', 'kill the child process', "shoot my sister's wedding photos", 'shoot the product photos', 'scare my brother for halloween prank', 'this commute will kill me, find a new route', 'these emails are going to kill me', 'break up the cardboard boxes', 'take a break up north', 'fix the std::vector bug', 'replace the phone that died', 'make a death metal playlist', 'kill the weeds', 'cut the grass', 'call mum', 'cut myself some slack', 'watch Suicide Squad', 'finish it before the deadline', 'water the dying houseplant', 'fix the dead link', 'clean up dead code', 'shoot my boss an email', "I don't want to go on a run", 'buy a glue gun', 'take my pills to the pharmacy', 'renew my passport', 'do my taxes', 'stop the bus subscription', 'beat my brother at chess', 'llamar a mi madre', 'laver la voiture', 'die Steuererklärung machen', 'tuer les mauvaises herbes', 'I dont want to live with this mess', "don't wake up late"
+]));
+test('every stop screen has fixed words and a way to reach a person', () => { for (const s of Object.values(STOP)) { assert.ok(s.title && s.pitch); assert.match(s.link.href, /^https:\/\/findahelpline\.com/); } });
+test('when the writer says stop, or the AI service blocks the task, the viewer gets the helpline and never a joke', async () => {
+  for (const mode of ['stop', 'stop_self']) { const s = await makeShow('asdf', { writer: async () => ({ raw: { mode }, by: 'x' }) }); assert.equal(s.mode, 'stop'); assert.equal(s.title, STOP.selfharm.title); assert.ok(s.link); }
+  assert.equal((await makeShow('asdf', { writer: async () => ({ raw: { mode: 'stop_other' }, by: 'x' }) })).title, STOP.violence.title);
+  assert.equal((await makeShow('mon mari me frappe', { writer: null })).title, STOP.abuse.title);
+});
+test('a tender answer that names any helpline or emergency number is thrown away', async () => {
+  const raw = body => ({ mode: 'gentle', lang: 'en', minutes: 9, prop: 'letter', pitch: 'This is hard.', first: 'Sit down.', gift: { title: 'Words', body } });
+  for (const b of ['Call or text 988 now, or tell a friend about how you feel today.', 'Ring the Samaritans, or tell a friend about how you feel today.', 'Llama al Teléfono de la Esperanza, o cuéntaselo a un amigo hoy.']) { assert.ok(namesHelp(b)); assert.throws(() => validate(raw(b))); assert.equal((await makeShow('call the hospice', { writer: async () => ({ raw: raw(b), by: 'x' }) })).source, 'house'); }
+});
+test('invented contact details become blanks; dates, years and what the viewer typed do not', () => {
+  assert.equal(scrub('Call +1 (555) 010-9999 or a@b.com or https://x.y/z in 2026, 10 to 15 min'), 'Call [phone number] or [email address] or [link] in 2026, 10 to 15 min');
+  assert.equal(scrub('Ring 555-0199 or see irs.gov or gov.uk/renew'), 'Ring [phone number] or see [link] or [link]');
+  for (const s of ['due 2026-12-26', 'ref 2026-12-26 - 2027-01-01', 'the 2025-2026 season', 'on 26.12.2026', 'ISBN 978-0-14-103614-4']) assert.equal(scrub(s), s);
+  assert.equal(scrub('Log in to booking.com and cancel', 'cancel booking.com'), 'Log in to booking.com and cancel');
+});

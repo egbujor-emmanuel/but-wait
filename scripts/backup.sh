@@ -7,6 +7,9 @@ SPRITE="$1"; HERE="$2"; OUT="$3"
 mkdir -p "$OUT/house"; cp -r public/. "$OUT/"
 for f in house safety show lines choose; do cp "server/$f.js" "$OUT/house/"; done
 curl -fsS -m 30 "$SPRITE/api/log" | node -e 'let s="";process.stdin.on("data",d=>s+=d).on("end",()=>console.log(JSON.stringify({saved:Date.now(),nights:JSON.parse(s).nights})))' > "$OUT/nights.json"
+# last night's open show, with her recordings of it
+curl -fsS -m 30 "$SPRITE/api/episode" > "$OUT/episode.json"
+for f in $(grep -oE '[0-9a-f]{32}\.mp3' "$OUT/episode.json" | sort -u); do [ -f "$OUT/voice/$f" ] || curl -fsS -m 60 -o "$OUT/voice/$f" "$SPRITE/voice/$f"; done
 sed -e "s|<meta charset=\"utf-8\">|<meta charset=\"utf-8\"><meta name=\"sprite\" content=\"$SPRITE\">|" -e "s|content=\"$SPRITE/og.png\"|content=\"$HERE/og.png\"|" public/index.html > "$OUT/index.html"
 CSP="default-src 'self'; connect-src 'self' $SPRITE; style-src 'self' 'unsafe-inline'; img-src 'self' data:; media-src 'self' blob:; object-src 'none'; base-uri 'none'; frame-ancestors 'none'; form-action 'self'"
 cat > "$OUT/_headers" <<H
@@ -14,7 +17,7 @@ cat > "$OUT/_headers" <<H
   Content-Security-Policy: $CSP
   X-Content-Type-Options: nosniff
   Referrer-Policy: no-referrer
-  Permissions-Policy: camera=(), geolocation=(), microphone=()
+  Permissions-Policy: camera=(), geolocation=(), microphone=(self)
 /voice/*
   Cache-Control: public, max-age=604800
 H

@@ -17,10 +17,10 @@ export function setMuted(m) { muted = m; if (m) stop(); }
 export function stop() { try { current?.stop(); } catch { /* already ended */ } current = null; }
 
 // A recording is asked for early and kept. If it failed, it is asked for once more when its line comes up.
-export function fetchVoice(url) {
-  const get = () => Promise.resolve(url).then(u => fetch(u, { signal: AbortSignal.timeout(20000) })).then(r => r.status === 200 ? r.arrayBuffer() : null).catch(() => null);
+export function fetchVoice(url, after = null) { // after: wait for this first, so an earlier line gets the connection to itself
+  const get = () => Promise.resolve(after).then(() => url).then(u => fetch(u, { signal: AbortSignal.timeout(20000) })).then(r => r.status === 200 ? r.arrayBuffer() : null).catch(() => null);
   let p = get(), again = false;
-  return { take: async () => { const buf = await p; if (buf || again) return buf; again = true; p = get(); return p; } };
+  return { ready: p, take: async () => { const buf = await p; if (buf || again) return buf; again = true; p = get(); return p; } };
 }
 export const readingTime = text => Math.max(1.9, text.split(/\s+/).length * .3 + .7);
 
@@ -77,6 +77,25 @@ export async function sayLine(text, voice, { onProgress, onMouth, alive, phone =
 }
 export function ding(kind = 'bell') {
   if (muted || !ctx || ctx.state !== 'running') return;
-  const notes = kind === 'sold' ? [523, 659, 784, 1047] : [1319, 1760], t = ctx.currentTime;
+  const notes = kind === 'jingle' ? [784, 988, 1175, 988, 1319, 1175, 1568] : kind === 'sold' ? [523, 659, 784, 1047] : [1319, 1760], t = ctx.currentTime;
   notes.forEach((f, i) => { const o = ctx.createOscillator(), g = ctx.createGain(); o.type = 'triangle'; o.frequency.value = f; g.gain.setValueAtTime(0, t + i * .09); g.gain.linearRampToValueAtTime(.13, t + i * .09 + .01); g.gain.exponentialRampToValueAtTime(.001, t + i * .09 + .7); o.connect(g).connect(ctx.destination); o.start(t + i * .09); o.stop(t + i * .09 + .75); });
+}
+
+/* ---- the caller's end of the line: one sentence, stopped by silence, a press or ten seconds ---- */
+const KINDS = ['audio/webm;codecs=opus', 'audio/mp4', 'audio/ogg;codecs=opus'];
+export const canListen = () => Boolean(navigator.mediaDevices?.getUserMedia && window.MediaRecorder);
+export async function listen(button) {
+  const session = navigator.audioSession; try { if (session) session.type = 'play-and-record'; } catch { /* older phones */ }
+  let mic = null; try {
+    mic = await navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: true, noiseSuppression: true } });
+    const type = KINDS.find(k => MediaRecorder.isTypeSupported?.(k)), rec = new MediaRecorder(mic, type ? { mimeType: type } : undefined), pieces = [];
+    rec.ondataavailable = e => { if (e.data.size) pieces.push(e.data); };
+    const over = new Promise(done => { rec.onstop = done; }), stopNow = () => { if (rec.state !== 'inactive') rec.stop(); }, press = e => { e.stopImmediatePropagation(); stopNow(); };
+    button.addEventListener('click', press, true); rec.start(250);
+    let ear = null, node = null; try { ear = ctx.createAnalyser(); ear.fftSize = 1024; node = ctx.createMediaStreamSource(mic); node.connect(ear); } catch { ear = null; }
+    const d = new Float32Array(1024), t0 = performance.now(); let spoke = 0, last = t0, floor = .01;
+    const watch = setInterval(() => { const t = performance.now(); if (ear) { ear.getFloatTimeDomainData(d); const v = rms(d); if (t - t0 < 300) floor = Math.max(floor, v * 1.8); if (v > Math.max(.015, Math.min(floor, .06))) { spoke += 60; last = t; } } if (t - t0 > 10000 || (spoke > 300 && t - last > 1300)) stopNow(); }, 60);
+    await over; clearInterval(watch); node?.disconnect(); button.removeEventListener('click', press, true);
+    return pieces.length ? new Blob(pieces, { type: (rec.mimeType || type || 'audio/webm').split(';')[0] }) : null;
+  } finally { mic?.getTracks().forEach(t => t.stop()); try { if (session) session.type = 'playback'; } catch { /* older phones */ } }
 }
