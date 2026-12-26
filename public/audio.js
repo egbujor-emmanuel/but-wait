@@ -3,13 +3,14 @@
 let ctx = null, el = null, current = null, muted = false, tell = () => {};
 const wait = ms => new Promise(r => setTimeout(r, ms));
 const within = (p, ms) => Promise.race([p, wait(ms).then(() => null)]).catch(() => null);
-const RATE = 44100, LOUD = .15, STEP = .04;
+const LOUD = .15, STEP = .04, SLOW_START = 7000; // a busy phone can take seconds to start; only a refusal or this long counts as failure
+let RATE = 24000; // her recordings' own rate; older phones only accept 44100
 export const onOutcome = fn => { tell = fn; };
 
 export function unlock() { // must be called from a click or key press
   try { if (navigator.audioSession) navigator.audioSession.type = 'playback'; } catch { /* older phones */ }
   try { ctx ||= new (window.AudioContext || window.webkitAudioContext)(); ctx.resume?.()?.catch?.(() => {}); } catch { ctx = null; }
-  if (!el) { el = new Audio(); el.src = URL.createObjectURL(wav(new Float32Array(2205), RATE)); el.play().catch(() => {}); } // a moment of silence, so the browser lets her speak later
+  if (!el) { el = new Audio(); el.src = URL.createObjectURL(wav(new Float32Array(1200), 24000)); el.play().catch(() => {}); } // a moment of silence, so the browser lets her speak later
 }
 export const isMuted = () => muted;
 export function setMuted(m) { muted = m; if (m) stop(); }
@@ -34,15 +35,17 @@ const rms = d => { let s = 0; for (const x of d) s += x * x; return Math.sqrt(s 
 // Brings a recording up to a steady, loud level, adds the phone line for the caller, and notes how open her mouth is.
 async function polish(data, phone) {
   const Offline = window.OfflineAudioContext || window.webkitOfflineAudioContext;
-  let buf = await new Offline(1, 1, RATE).decodeAudioData(data.slice(0));
+  let first; try { first = new Offline(1, 1, RATE); } catch { RATE = 44100; first = new Offline(1, 1, RATE); }
+  let buf = await first.decodeAudioData(data.slice(0));
   if (phone) { const o = new Offline(1, buf.length, RATE), s = o.createBufferSource(), f = o.createBiquadFilter(); s.buffer = buf; f.type = 'bandpass'; f.frequency.value = 1500; f.Q.value = 1.1; s.connect(f).connect(o.destination); s.start(); buf = await o.startRendering(); }
   const d = buf.getChannelData(0), gain = Math.min(8, LOUD / (rms(d) || 1)), out = Float32Array.from(d, x => Math.tanh(x * gain)), n = Math.round(RATE * STEP);
   return { blob: wav(out, RATE), out, secs: buf.duration, mouth: Array.from({ length: Math.ceil(out.length / n) }, (_, i) => Math.min(1, rms(out.subarray(i * n, i * n + n)) / (LOUD * 1.6))) };
 }
 async function player(data, phone) {
-  const p = await polish(data, phone).catch(() => null), url = URL.createObjectURL(p?.blob || new Blob([data], { type: 'audio/mpeg' }));
+  const p = await within(polish(data, phone), 5000), url = URL.createObjectURL(p?.blob || new Blob([data], { type: 'audio/mpeg' }));
   el ||= new Audio(); stop(); el.src = url; el.volume = 1; el.muted = false;
-  const mine = () => el.src === url, played = await within(el.play().then(() => true), 2500);
+  const mine = () => el.src === url, played = await within(el.play().then(() => true), SLOW_START);
+  if (!played && mine()) el.pause(); // never let her start late, over the next line
   if (played) return { by: 'player', secs: p?.secs || (Number.isFinite(el.duration) ? el.duration : 0), mouth: p?.mouth, at: () => mine() ? el.currentTime : Infinity, stop: () => { if (mine()) el.pause(); URL.revokeObjectURL(url); } };
   if (!p || !ctx) return null;
   if (ctx.state !== 'running') await within(ctx.resume(), 600);
@@ -55,14 +58,14 @@ async function player(data, phone) {
 export async function sayLine(text, voice, { onProgress, onMouth, alive, phone = false, patience = 6000 }) {
   const quiet = muted, data = quiet || !voice ? null : await within(voice.take(), patience);
   if (!alive()) return true;
-  let src = data && !muted ? await within(player(data, phone), 5000) : null;
+  let src = data && !muted ? await player(data, phone).catch(() => null) : null;
   if (!alive()) { src?.stop(); return true; }
   const secs = src?.secs || readingTime(text), t0 = performance.now(); let heard = Boolean(src); current = src;
   await new Promise(done => {
     const id = setInterval(() => {
       const t = (performance.now() - t0) / 1000;
-      if (src && t > 1.5 && src.at() < .05) { src.stop(); src = null; heard = false; } // the player says yes but nothing moves
-      const at = src ? Math.max(src.at(), t - 3) : t, k = Math.min(1, at / secs);
+      if (src && t > 3.5 && src.at() < .05) { src.stop(); src = null; heard = false; } // the player says yes but nothing moves
+      const at = src ? Math.max(src.at(), t - 4) : t, k = Math.min(1, at / secs);
       onProgress(k);
       onMouth(k >= .98 ? 0 : src?.mouth && !muted ? src.mouth[Math.floor(at / STEP)] || 0 : Math.abs(Math.sin(t * 11) * Math.sin(t * 4.3 + 1)) * .8);
       if (k < 1 && alive()) return;
