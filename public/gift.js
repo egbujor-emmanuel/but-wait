@@ -16,7 +16,7 @@ export function drawGift(box, body, filled, onChange) {
       key = clean(hint),
       i = document.createElement('input');
     const fit = () => {
-      i.size = Math.min(34, Math.max(4, i.value.length || hint.length));
+      i.size = Math.min(60, Math.max(4, i.value.length || hint.length));
     };
     i.type = 'text';
     i.className = 'blank';

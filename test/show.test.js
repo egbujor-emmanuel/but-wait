@@ -377,8 +377,25 @@ test('busy writers are asked again, but a broken kind answer or a missing connec
       return go;
     };
   assert.equal(await persist(fail(2, {}), { budget: 6000, pause: 5 }), 3);
-  for (const extra of [{ off: true }, { soft: true }]) await assert.rejects(persist(fail(1, extra), { budget: 6000, pause: 5 }), /busy/);
+  for (const extra of [{ until: Infinity }, { until: Date.now() + 60_000 }, { soft: true }])
+    await assert.rejects(persist(fail(1, extra), { budget: 6000, pause: 5 }), /busy/);
   await assert.rejects(persist(fail(9, {}), { budget: 100, pause: 5 }), /busy/);
+});
+
+test('writers who are done for the day are not waited for, and one who may come back is', async () => {
+  const { comeBack, race } = await import('../server/connectors.js'),
+    no = until => [
+      'w',
+      async () => {
+        throw Object.assign(new Error('no'), { until });
+      },
+    ];
+  assert.equal(comeBack('{"quotaId":"GenerateRequestsPerDayPerProjectPerModel-FreeTier","retryDelay":"9s"}'), Infinity);
+  assert.equal(comeBack('{"quotaId":"GenerateRequestsPerMinutePerProject","retryDelay": "23.5s"}', 1000), 24_500);
+  assert.equal(comeBack('Too many requests'), 0);
+  await assert.rejects(race([no(Infinity), no(Infinity)]), e => e.until === Infinity);
+  await assert.rejects(race([no(Infinity), no(5000)]), e => e.until === 5000);
+  await assert.rejects(race([no(Infinity), no(undefined)]), e => e.until === 0);
 });
 
 test('the time she says out loud is the time on the price tag', async () => {
@@ -386,5 +403,10 @@ test('the time she says out loud is the time on the price tag', async () => {
   assert.equal(sameTime('Three minutes, one lift, and it is gone.', 6), 'Six minutes, one lift, and it is gone.');
   assert.equal(sameTime('Give me forty-five minutes.', 45), 'Give me forty-five minutes.');
   assert.equal(sameTime('Only 25 minutes and it is done.', 27), 'Only 27 minutes and it is done.');
-  for (const s of ['Fifteen minutes a day and it sounds like music.', 'It beeps every minute.', 'Two minutes to find it, ten minutes to fix it.']) assert.equal(sameTime(s, 30), s);
+  for (const s of [
+    'Fifteen minutes a day and it sounds like music.',
+    'It beeps every minute.',
+    'Two minutes to find it, ten minutes to fix it.',
+  ])
+    assert.equal(sameTime(s, 30), s);
 });

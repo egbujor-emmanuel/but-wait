@@ -500,7 +500,7 @@ function fill(s) {
 function giftOut() {
   if (!$('gift').hidden) return;
   show('gift');
-  $('gift-body').scrollTop = 0;
+  $('gift-page').scrollTop = 0;
   gsap.from('#gift', { y: 160, scale: 0.5, rotation: 9, opacity: 0, duration: still ? 0 : 0.65, ease: 'back.out(1.5)', clearProps: 'all' });
 }
 function finale(s) {
@@ -720,13 +720,14 @@ async function showHer(file, { sample = null } = {}) {
   if (!r.soft) await talk;
   if (alive()) start(task, seen, print.picture, r.show);
 }
+const SAMPLE_PATIENCE = 9000; // our own sample has a reading on file, so nobody waits long for a fresh one
 async function readIt(print, sample) {
   try {
     const r = await fetch('/api/read', {
       method: 'POST',
       headers: { 'content-type': print.type },
       body: print.body,
-      signal: AbortSignal.timeout(28000),
+      signal: AbortSignal.timeout(sample ? SAMPLE_PATIENCE : 28000),
     });
     const j = await r.json();
     if (r.ok && !(sample && (j.busy || j.unread))) return j;
@@ -1543,7 +1544,7 @@ if (location.hash.startsWith('#sell=')) {
   }
 }
 if (!still) {
-  const lenis = new window.Lenis({ autoRaf: false, prevent: n => n.closest?.('#gift-body,.panel') });
+  const lenis = new window.Lenis({ autoRaf: false, prevent: n => n.closest?.('#gift-page,.panel') });
   gsap.ticker.add(t => lenis.raf(t * 1000));
   gsap.ticker.lagSmoothing(0);
 }

@@ -38,13 +38,19 @@ export async function gateway(provider) {
 }
 export const warmUp = () => Promise.all(['gemini', 'groq', 'deepgram', 'box'].map(gateway));
 
+// A refusal often says when to ask again. Before then, asking is a waste of the viewer's time.
+export function comeBack(text, now = Date.now()) {
+  if (/PerDay/.test(text)) return Infinity;
+  const s = Number(/"retryDelay":\s*"([\d.]+)s"/.exec(text)?.[1]);
+  return s > 0 ? now + s * 1000 : 0;
+}
 const rest = new Map(); // provider -> time until which we leave it alone after a refusal
 const resting = p => (rest.get(p) || 0) > Date.now();
 async function call(provider, path, init, ms, key = provider) {
   // key: what to leave alone after a refusal (Google counts each model separately)
   if (provider !== 'gemini' && resting(key)) throw new Error(`${key} is resting`); // writers are put in order by ask() instead
   const base = await gateway(provider);
-  if (!base) throw Object.assign(new Error(`${provider} not connected`), { off: true });
+  if (!base) throw Object.assign(new Error(`${provider} not connected`), { until: Infinity });
   let r;
   try {
     r = await fetch(base.replace(/\/$/, '') + path, { ...init, signal: AbortSignal.timeout(ms) });
@@ -53,9 +59,10 @@ async function call(provider, path, init, ms, key = provider) {
     throw e;
   } // slow or unreachable: the next viewers should not wait for it too
   if (!r.ok) {
-    if (r.status === 429 && /PerDay/.test(await r.text().catch(() => ''))) {
-      rest.set(key, Date.now() + 1_800_000); // used up for today: ask the others first, and look again in half an hour
-      throw new Error(`${key} has done its share for today`);
+    const until = r.status === 429 ? comeBack(await r.text().catch(() => '')) : 0;
+    if (until) {
+      rest.set(key, Math.min(until, Date.now() + 1_800_000)); // ask the others first, and look again in half an hour at the latest
+      throw Object.assign(new Error(until === Infinity ? `${key} has done its share for today` : `${key} wants a minute`), { until });
     }
     if ([401, 402, 403, 429, 503].includes(r.status)) rest.set(key, Date.now() + ([429, 503].includes(r.status) ? 20_000 : 300_000));
     throw new Error(`${key} answered ${r.status}`);
@@ -148,12 +155,12 @@ export function race(writers, { check = () => {}, headStart = HEAD_START } = {})
       open = 0,
       timer,
       soft = false,
-      off = true;
+      until = Infinity; // the earliest moment any of them is worth asking again
     const failed = [];
     const start = () => {
       clearTimeout(timer);
       if (next >= writers.length) {
-        if (!open) reject(Object.assign(new Error(failed.join('; ') || 'no writer connected'), { soft, off }));
+        if (!open) reject(Object.assign(new Error(failed.join('; ') || 'no writer connected'), { soft, until }));
         return;
       }
       const [by, fn] = writers[next++];
@@ -170,7 +177,7 @@ export function race(writers, { check = () => {}, headStart = HEAD_START } = {})
         .catch(e => {
           failed.push(`${by}: ${e.message}`);
           soft ||= Boolean(e.soft);
-          off &&= Boolean(e.off);
+          until = Math.min(until, e.until || 0);
           open--;
           start();
         });
@@ -182,14 +189,16 @@ export function race(writers, { check = () => {}, headStart = HEAD_START } = {})
 const inOrder = all => [...all.filter(([by]) => !resting(by)), ...all.filter(([by]) => resting(by))];
 const wait = ms => new Promise(r => setTimeout(r, ms));
 // "Busy" usually lasts a second or two. So a round of refusals is not the end: everyone is asked again for as long as the budget lasts.
+// Writers who are done for the day, or want longer than the viewer has, are not waited for.
 export async function persist(go, { budget, pause = 1000 }) {
   const end = Date.now() + budget;
   for (;;) {
     try {
       return await go(end - Date.now());
     } catch (e) {
-      if (e.off || e.soft || Date.now() + pause + 2500 > end) throw e;
-      await wait(pause);
+      const again = Math.max(Date.now() + pause, e.until || 0);
+      if (e.soft || again + 2500 > end) throw e;
+      await wait(again - Date.now());
     }
   }
 }
@@ -247,10 +256,10 @@ export function lookTwice(readers, { patience = SECOND_LOOK } = {}) {
       failed = [];
     let open = 0,
       timer,
-      off = true;
+      until = Infinity;
     const done = () => {
       clearTimeout(timer);
-      good.length ? resolve(good) : reject(Object.assign(new Error(failed.join('; ') || 'nobody could read it'), { off }));
+      good.length ? resolve(good) : reject(Object.assign(new Error(failed.join('; ') || 'nobody could read it'), { until }));
     };
     const start = () => {
       const next = queue.shift();
@@ -267,7 +276,7 @@ export function lookTwice(readers, { patience = SECOND_LOOK } = {}) {
         })
         .catch(e => {
           failed.push(`${by}: ${e.message}`);
-          off &&= Boolean(e.off);
+          until = Math.min(until, e.until || 0);
           open--;
           start();
         });
