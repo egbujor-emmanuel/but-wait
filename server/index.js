@@ -74,8 +74,9 @@ async function tonight(req, res, act) {
   let g = await guests.find(b.key); if (!g) return send(res, 404, { error: 'gone' });
   if (act === 'forget') { await guests.forget(b.key); return send(res, 200, { ok: true }); }
   if (act === 'skip') await guests.skip(b.key);
-  if (act === 'wake' && !g.show) await guests.finish(g.h, g.skips, await prepare(g.task, g.skips, { last: g.last, ...(mayWrite(req, 3) ? {} : { write: null }) }), 'woken');
-  g = await guests.find(b.key); return g ? send(res, 200, place(g)) : send(res, 404, { error: 'gone' });
+  let busy = false;
+  if (act === 'wake' && !g.show) { const did = await prepare(g.task, g.skips, { last: g.last, ...(mayWrite(req, 3) ? {} : { write: null }) }); busy = Boolean(did.show.busy); if (!busy) await guests.finish(g.h, g.skips, did, 'woken'); }
+  g = await guests.find(b.key); return g ? send(res, 200, { ...place(g), busy }) : send(res, 404, { error: 'gone' });
 }
 
 async function api(req, res, url) {

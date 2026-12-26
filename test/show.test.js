@@ -63,3 +63,10 @@ test('advice to the viewer is never left inside a message they will send', () =>
   assert.deepEqual(liftTip('Hi [name],\nI can do [day].\nBest,\n[your name]\nDo not forget to check the junk folder for their reply.'), { body: 'Hi [name],\nI can do [day].\nBest,\n[your name]', tip: 'Do not forget to check the junk folder for their reply.' });
   assert.deepEqual(liftTip("Are you free on [day]? Don't forget to mention your pay.", 'Bring the figures.'), { body: 'Are you free on [day]?', tip: 'Bring the figures.' });
 });
+
+test('busy writers are asked again, but a broken kind answer or a missing connector is not', async () => {
+  const { persist } = await import('../server/connectors.js'), fail = (n, extra) => { let i = 0; const go = async () => { if (i++ < n) throw Object.assign(new Error('busy'), extra); return i; }; return go; };
+  assert.equal(await persist(fail(2, {}), { budget: 6000, pause: 5 }), 3);
+  for (const extra of [{ off: true }, { soft: true }]) await assert.rejects(persist(fail(1, extra), { budget: 6000, pause: 5 }), /busy/);
+  await assert.rejects(persist(fail(9, {}), { budget: 100, pause: 5 }), /busy/);
+});

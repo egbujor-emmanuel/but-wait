@@ -51,7 +51,7 @@ A chat window can write a sales pitch. It can't keep your list, notice you've sa
 
 | Part of Sprites | What it does here |
 |---|---|
-| **Gemini connector** | Writes the show, does the work, checks the work and answers your excuses. If one model is slow or refuses, a second one is asked |
+| **Gemini connector** | Writes the show, does the work, checks the work and answers your excuses. If one model is slow or refuses, the next one is asked. At night, with nobody waiting, she uses slower and more careful models |
 | **Deepgram connector** | Gives her a voice in six languages, gives the caller a different one, and turns your phone call into words |
 | **Automation** | Wakes the Sprite at two, runs the night shift and lets it sleep again |
 | **Service** | Serves the channel at the Sprite's public address |
@@ -67,7 +67,7 @@ flowchart LR
   T -- anything else --> W[Gemini connector]
   W --> C{Checks in code}
   C -- complete --> S[The show]
-  C -- broken, or no answer --> R[House reel]
+  C -- broken, or no answer --> R[House reel, or a plain start]
   R --> S
   S --> D[Deepgram connector] --> P[Justine says it]
   P -- an excuse --> X[Code cuts the price, she answers] --> P
@@ -78,13 +78,14 @@ flowchart LR
 
 The AI writes, and ordinary code decides. The safety rules run in your browser and again on the Sprite before any AI is asked. The price you haggle down is set by code. Before a show airs, code throws out answers with missing parts, removes phone numbers and links you didn't type, takes out opening hours, laws and prices she couldn't have looked up, and replaces claims she can't make, such as "I've already called them".
 
-With no AI to read a sentence, a list of dangerous words is never long enough. So the question is turned round: offline she only jokes when every word is an ordinary chore word. Anything else gets a calm plan and a link to someone to talk to. With the AI on, a sentence that might be a goodbye or a way out of a frightening home gets that same calm plan. The AI may only say that it isn't sure: every word on air is fixed and was written in advance. [`evidence/phrases.mjs`](evidence/phrases.mjs) has the 220 sentences the tests hold her to.
+With no AI to read a sentence, a list of dangerous words is never long enough. So the question is turned round: offline she only jokes when every word is an ordinary chore word. Anything else gets a plain start with no jokes, a link to someone to talk to, and a button to ask her writers again. An excuse is treated the same way: she only haggles over one she can place. With the AI on, a sentence that might be a goodbye or a way out of a frightening home gets that same calm plan. The AI may only say that it isn't sure: every word on air is fixed and was written in advance. [`evidence/phrases.mjs`](evidence/phrases.mjs) has the 220 sentences the tests hold her to.
 
 | What breaks | What you get |
 |---|---|
 | The first writer is slow | A second writer joins after 2.3 seconds, and the first good answer wins |
-| Every writer is down | A complete prewritten show from the house reel, or a calm plan if the task isn't plainly a chore |
-| The voice service is down | Her 156 prewritten lines are recorded and ship with the page, and everything she says is also on screen |
+| Every writer is busy | They are asked again until eleven seconds are up. Then you get a complete prewritten show from the house reel, or a plain start if she doesn't know the task |
+| Every writer is busy at night | She keeps trying for longer. If nobody answers, the task stays on the list for tomorrow, and the log says so |
+| The voice service is down | Her 168 prewritten lines are recorded and ship with the page, and everything she says is also on screen |
 | The whole Sprite is down | The second address plays the show by itself, with her voice |
 
 On 26 December we ran 40 tasks through the live writers, one every five seconds, including blunt, vague, foreign-language and unsafe ones. One was stopped. The other 39 all got a complete show: the AI wrote 34, one was deliberately the calm plan, and four came from the prewritten shelf because Google was overloaded at that moment. The median wait for a script was 2.2 seconds and the longest was 8.3. Every answer is in [`evidence/forty-tasks-2026-12-26.json`](evidence/forty-tasks-2026-12-26.json).
@@ -111,10 +112,10 @@ To run it on your own Sprite, install the [`fly` command](https://fly.io/docs/fl
 sh scripts/deploy.sh your-sprite-name
 ```
 
-Then, on the Sprite itself, start the night shift:
+Then start the night shift, with your own timezone, or two in the morning will be somebody else's:
 
 ```
-sprite-env automation create nightly --cron "0 2 * * *" --exec --timeout 600 --after sleep_if_woken -- /bin/sh -c 'cd /home/sprite/app && DATA_DIR=/home/sprite/data node server/night.js'
+fly sprites automations create nightly -s your-sprite-name --cron "0 2 * * *" --timezone "Europe/London" --timeout 10m --after sleep_if_woken --exec -- /bin/sh -c 'cd /home/sprite/app && DATA_DIR=/home/sprite/data node server/night.js'
 ```
 
 Your private channel is at `/my-channel`, and its key is in `/home/sprite/data/owner.key`.

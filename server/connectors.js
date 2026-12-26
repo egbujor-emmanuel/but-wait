@@ -1,7 +1,7 @@
 // All outside calls go through the Sprites gateway. This process never holds a key.
 import { execFile } from 'node:child_process';
 import { promisify } from 'node:util';
-import { SYSTEM, SCHEMA, userPrompt, validate, HAGGLE_SYSTEM, HAGGLE_SCHEMA, hagglePrompt } from './show.js';
+import { SYSTEM, SCHEMA, userPrompt, validate, HAGGLE_SYSTEM, HAGGLE_SCHEMA, hagglePrompt, readAnswer } from './show.js';
 import { triage } from './safety.js';
 const run = promisify(execFile);
 const TTL = 60_000;
@@ -35,7 +35,7 @@ const resting = p => (rest.get(p) || 0) > Date.now();
 async function call(provider, path, init, ms, key = provider) { // key: what to leave alone after a refusal (Google counts each model separately)
   if (provider !== 'gemini' && resting(key)) throw new Error(`${key} is resting`); // writers are put in order by ask() instead
   const base = await gateway(provider);
-  if (!base) throw new Error(`${provider} not connected`);
+  if (!base) throw Object.assign(new Error(`${provider} not connected`), { off: true });
   let r;
   try { r = await fetch(base.replace(/\/$/, '') + path, { ...init, signal: AbortSignal.timeout(ms) }); }
   catch (e) { rest.set(key, Date.now() + 20_000); throw e; } // slow or unreachable: the next viewers should not wait for it too
@@ -47,17 +47,20 @@ async function call(provider, path, init, ms, key = provider) { // key: what to 
 }
 const json = { 'content-type': 'application/json' };
 
-// Two writers, each with its own free allowance. If both are out, the house reel plays.
-export const MODELS = (process.env.GEMINI_MODELS || 'gemini-3.5-flash-lite,gemini-3.1-flash-lite').split(',');
+// Each model has its own free allowance, so more models means fewer nights without a writer. The quick ones are asked first while
+// somebody is watching. At night nobody is waiting, so the bigger ones write, and they are given time to think.
+export const MODELS = (process.env.GEMINI_MODELS || 'gemini-3.5-flash-lite,gemini-3.1-flash-lite,gemini-3-flash-preview').split(',');
+const NIGHT_MODELS = (process.env.GEMINI_NIGHT_MODELS || 'gemini-3.6-flash,gemini-3.5-flash,gemini-3-flash-preview,gemini-3.5-flash-lite,gemini-3.1-flash-lite').split(',');
+const thinking = (model, level) => /lite/.test(model) ? {} : { thinkingConfig: { thinkingLevel: level } };
 const REFUSED = new Set(['SAFETY', 'PROHIBITED_CONTENT', 'BLOCKLIST', 'SPII']);
-async function gemini(model, system, prompt, schema, ms) {
+async function gemini(model, system, prompt, schema, ms, think = 'minimal') {
   const r = await call('gemini', `/v1beta/models/${model}:generateContent`, { method: 'POST', headers: json, body: JSON.stringify({
     systemInstruction: { parts: [{ text: system }] }, contents: [{ role: 'user', parts: [{ text: prompt }] }],
-    generationConfig: { temperature: 1, maxOutputTokens: 1400, responseMimeType: 'application/json', responseJsonSchema: schema } }) }, ms, model);
+    generationConfig: { temperature: 1, maxOutputTokens: think === 'minimal' ? 1400 : 5000, ...thinking(model, think), responseMimeType: 'application/json', responseJsonSchema: schema } }) }, ms, model);
   const j = await r.json(), c = j.candidates?.[0];
   // Google refuses to answer some messages. That is not an outage: treat it as someone who may need help, never as a cue for a joke.
   if (j.promptFeedback?.blockReason || REFUSED.has(c?.finishReason)) return '{"mode":"stop_self"}';
-  return c?.content?.parts?.map(p => p.text || '').join('') || '';
+  return c?.content?.parts?.filter(p => !p.thought).map(p => p.text || '').join('') || '';
 }
 
 async function groq(system, prompt, _schema, ms) {
@@ -67,27 +70,47 @@ async function groq(system, prompt, _schema, ms) {
   return (await r.json()).choices?.[0]?.message?.content || '';
 }
 const WRITERS = [...MODELS.map(m => [m, (...a) => gemini(m, ...a)]), ['groq', groq]];
+const NIGHT_WRITERS = NIGHT_MODELS.map(m => [m, (...a) => gemini(m, ...a, 'low')]);
 const HEAD_START = 2300; // a slow writer gets company: the next one starts, and the first good answer wins
 
 export function race(writers, { check = () => {}, headStart = HEAD_START } = {}) {
   return new Promise((resolve, reject) => {
-    let next = 0, open = 0, timer; const failed = [];
+    let next = 0, open = 0, timer, soft = false, off = true; const failed = [];
     const start = () => {
       clearTimeout(timer);
-      if (next >= writers.length) { if (!open) reject(new Error(failed.join('; ') || 'no writer connected')); return; }
+      if (next >= writers.length) { if (!open) reject(Object.assign(new Error(failed.join('; ') || 'no writer connected'), { soft, off })); return; }
       const [by, fn] = writers[next++]; open++;
       timer = setTimeout(start, headStart);
       Promise.resolve().then(fn).then(raw => { if (!raw) throw new Error(`${by} said nothing`); check(raw); clearTimeout(timer); resolve({ raw, by }); })
-        .catch(e => { failed.push(`${by}: ${e.message}`); open--; start(); });
+        .catch(e => { failed.push(`${by}: ${e.message}`); soft ||= Boolean(e.soft); off &&= Boolean(e.off); open--; start(); });
     };
     start();
   });
 }
 // A writer that just refused or stalled goes to the back of the queue. It is still asked if the others fail, because a prewritten show is the last resort.
 const inOrder = all => [...all.filter(([by]) => !resting(by)), ...all.filter(([by]) => resting(by))];
-export const ask = (system, prompt, schema, { ms = 6000, check } = {}) => race(inOrder(WRITERS).map(([by, fn]) => [by, () => fn(system, prompt, schema, ms)]), { check });
-export const writer = (task, skips, last) => ask(SYSTEM, userPrompt(task, skips, last), SCHEMA, { check: raw => validate(raw, triage(task), task) });
-export const answer = (task, excuse, each, held) => ask(HAGGLE_SYSTEM, hagglePrompt(task, excuse, each, held), HAGGLE_SCHEMA, { ms: 5000 });
+const wait = ms => new Promise(r => setTimeout(r, ms));
+// "Busy" usually lasts a second or two. So a round of refusals is not the end: everyone is asked again for as long as the budget lasts.
+export async function persist(go, { budget, pause = 1000 }) {
+  const end = Date.now() + budget;
+  for (;;) {
+    try { return await go(end - Date.now()); }
+    catch (e) { if (e.off || e.soft || Date.now() + pause + 2500 > end) throw e; await wait(pause); }
+  }
+}
+export const ask = (system, prompt, schema, { ms = 6000, budget = 11_000, check } = {}) =>
+  persist(left => race(inOrder(WRITERS).map(([by, fn]) => [by, () => fn(system, prompt, schema, Math.min(ms, left))]), { check }), { budget });
+export const askAtNight = (system, prompt, schema, { check } = {}) =>
+  persist(() => race(inOrder(NIGHT_WRITERS).map(([by, fn]) => [by, () => fn(system, prompt, schema, 40_000)]), { check, headStart: 15_000 }), { budget: 80_000, pause: 10_000 });
+
+// If one writer finds a task tender and stumbles, the next one doesn't get to joke about it.
+const careful = task => { let soft = false; return raw => {
+  try { const s = validate(raw, triage(task), task); if (soft && s.mode === 'show') throw Object.assign(new Error('the writers disagree'), { soft }); }
+  catch (e) { soft ||= Boolean(e.soft); throw e; } }; };
+export const writer = (task, skips, last) => ask(SYSTEM, userPrompt(task, skips, last), SCHEMA, { check: careful(task) });
+export const patientWriter = (task, skips, last) => ask(SYSTEM, userPrompt(task, skips, last), SCHEMA, { check: careful(task), budget: 20_000 });
+export const nightWriter = (task, skips, last) => askAtNight(SYSTEM, userPrompt(task, skips, last), SCHEMA, { check: careful(task) });
+export const answer = (task, excuse, each, held) => ask(HAGGLE_SYSTEM, hagglePrompt(task, excuse, each, held), HAGGLE_SCHEMA, { ms: 5000, budget: 8000, check: raw => readAnswer(raw, task, excuse) });
 
 // What the caller said, as words. The sound itself is passed on and dropped: nothing is kept here.
 export async function hear(sound, type) {

@@ -41,7 +41,7 @@ const R = [
     pitch: "You have written this message forty times, all of them in your head. Tonight we take one of those and let it out. Six minutes, and no more flinching at your own inbox.",
     but: "it's already drafted. You just fill in the gaps and press send.",
     said: "They replied with a thumbs up. I had been dreading a thumbs up.",
-    gift: ['Your message, drafted', "Hi [name],\n\nSorry this took me a while.\n[The one thing you need to say, in one sentence.]\n[If you need something back: Could you let me know by [day]?]\n\nThanks,\n[your name]\n\nShorter still:\nHi [name], yes / no / not this week. More soon. [your name]"],
+    gift: ['Your message, drafted', "Hi [name],\n\nSorry this took me a while.\n[The one thing you need to say, in one sentence.]\nCould you let me know by [day, or cut this line]?\n\nThanks,\n[your name]\n\nShorter still:\nHi [name], yes / no / not this week. More soon. [your name]"],
     first: 'Open the message and type only their name.' },
   { id: 'fix', retail: 'a wince every time you pass it', re: /\b(fix|repair|replace|battery|taps?|light ?bulbs?|shel(f|ves)|leak\w*|install|assemble|mend|hang|picture|(change|changing) (the|a|my) (bulb|light|lock|tyre|tire|filter|battery|washer))\b/i, prop: 'wrench', minutes: 24,
     pitch: "It has been broken for so long it's practically furniture. It drips, it wobbles, it looks at you. Under half an hour and you become a person who fixes things.",
@@ -92,6 +92,17 @@ const PLAIN_ABROAD = {
   it: { pitch: 'Questa volta te lo dico in modo semplice, senza spettacolo. Ecco un piccolo modo per cominciare, qualunque cosa sia. E se è più di una faccenda, non devi portarla senza aiuto.', gift: ['Un piccolo modo per cominciare', "La parte che posso fare oggi: [una piccola parte]\nCosa mi serve a portata di mano: [cose]\nChi può aiutarmi o farmi compagnia: [nome]\nQuando mi fermo: [un'ora]\n\nUn messaggio da mandare:\nCiao [nome], c'è una cosa che rimando da tempo. Mi fai compagnia mentre comincio?\n\nSe qualcuno è in pericolo adesso, chiama il numero di emergenza del tuo paese."], first: 'Manda un ciao a una persona di cui ti fidi. Il passo è tutto qui.' },
   nl: { pitch: 'Deze keer vertel ik het gewoon, zonder show. Hier is een klein begin, wat het ook is. En als het meer is dan een klusje, hoef je het niet alleen te dragen.', gift: ['Een klein begin', 'Wat ik vandaag kan doen: [een klein stukje]\nWat ik bij de hand nodig heb: [spullen]\nWie me kan helpen of gezelschap kan houden: [naam]\nWanneer ik stop: [een tijd]\n\nEen bericht om te sturen:\nHoi [naam], er is iets wat ik al lang uitstel. Wil je me gezelschap houden terwijl ik begin?\n\nAls er nu iemand in gevaar is, bel het alarmnummer van je land.'], first: 'Stuur iemand die je vertrouwt een hallo. Dat is de hele stap.' }
 };
+// Played when every writer is busy and the task isn't one she knows. It isn't a chore she can joke about, and nothing in it sounds like trouble,
+// so it is neither funny nor solemn: it says what happened, and gives a start that fits anything.
+const BUSY = {
+  en: { pitch: "My writers are all busy just now, so here is the plain version, with no sales talk. Pick one small part of it, give that fifteen minutes, and stop when they're up.", gift: ['A plain start', "The part I'm doing today: [one small part]\nIt's done when: [what finished looks like]\n\n0 to 2 min: get out what I need: [things]\n2 to 12 min: only that part, nothing next to it\n12 to 15 min: write down where I stopped, and what comes next: [next step]\n\nIf I'm stuck, the one question I need answered is: [question]\nThe person who would know: [name]"], first: 'Write down the one small part, in five words or fewer.' },
+  es: { pitch: 'Mis guionistas están todos ocupados, así que esta es la versión sencilla, sin espectáculo. Elige una parte pequeña, dale quince minutos y para cuando se acaben.', gift: ['Un comienzo sencillo', 'La parte que hago hoy: [una parte pequeña]\nEstá lista cuando: [cómo se ve terminada]\n\nDe 0 a 2 min: saco lo que necesito: [cosas]\nDe 2 a 12 min: solo esa parte, nada más\nDe 12 a 15 min: apunto dónde lo he dejado y qué viene después: [siguiente paso]\n\nSi me atasco, la pregunta que necesito resolver es: [pregunta]\nQuién lo sabría: [nombre]'], first: 'Escribe esa parte pequeña en cinco palabras o menos.' },
+  fr: { pitch: "Mes auteurs sont tous occupés, alors voici la version simple, sans numéro. Choisis une petite partie, donne-lui quinze minutes, et arrête-toi quand elles sont passées.", gift: ['Un début tout simple', "La partie que je fais aujourd'hui : [une petite partie]\nC'est fini quand : [à quoi ça ressemble]\n\n0 à 2 min : je sors ce qu'il me faut : [choses]\n2 à 12 min : cette partie, et rien d'autre\n12 à 15 min : je note où je me suis arrêté et la suite : [prochaine étape]\n\nSi je bloque, ma seule question est : [question]\nQui saurait répondre : [nom]"], first: 'Écris cette petite partie en cinq mots ou moins.' },
+  de: { pitch: 'Meine Autoren sind gerade alle beschäftigt, deshalb kommt hier die einfache Fassung, ohne Show. Such dir einen kleinen Teil aus, gib ihm fünfzehn Minuten, und hör danach auf.', gift: ['Ein einfacher Anfang', 'Der Teil, den ich heute mache: [ein kleiner Teil]\nFertig ist er, wenn: [woran ich es sehe]\n\n0 bis 2 Min.: bereitlegen, was ich brauche: [Dinge]\n2 bis 12 Min.: nur dieser Teil, sonst nichts\n12 bis 15 Min.: aufschreiben, wo ich aufgehört habe und was als Nächstes kommt: [nächster Schritt]\n\nWenn ich hänge, ist meine eine Frage: [Frage]\nWer das wissen könnte: [Name]'], first: 'Schreib den kleinen Teil in höchstens fünf Wörtern auf.' },
+  it: { pitch: 'I miei autori sono tutti occupati, quindi ecco la versione semplice, senza spettacolo. Scegli una piccola parte, dalle quindici minuti e fermati quando sono finiti.', gift: ['Un inizio semplice', "La parte che faccio oggi: [una piccola parte]\nÈ finita quando: [come si riconosce]\n\nDa 0 a 2 min: prendo quello che mi serve: [cose]\nDa 2 a 12 min: solo quella parte, nient'altro\nDa 12 a 15 min: scrivo dove mi sono fermato e cosa viene dopo: [prossimo passo]\n\nSe mi blocco, la domanda è una sola: [domanda]\nChi potrebbe saperlo: [nome]"], first: 'Scrivi quella piccola parte in cinque parole o meno.' },
+  nl: { pitch: 'Mijn schrijvers zijn allemaal bezig, dus hier is de gewone versie, zonder show. Kies een klein stukje, geef het vijftien minuten, en stop als ze om zijn.', gift: ['Een gewoon begin', 'Het stukje dat ik vandaag doe: [een klein stukje]\nHet is klaar als: [waaraan ik dat zie]\n\n0 tot 2 min: pakken wat ik nodig heb: [spullen]\n2 tot 12 min: alleen dat stukje, niets erbij\n12 tot 15 min: opschrijven waar ik gebleven ben en wat er daarna komt: [volgende stap]\n\nAls ik vastloop, is mijn ene vraag: [vraag]\nWie dat zou weten: [naam]'], first: 'Schrijf dat kleine stukje op in vijf woorden of minder.' }
+};
+const busyShow = lang => ({ ...dress({ id: 'busy', prop: 'box', minutes: 15, but: '', said: '', ...(BUSY[lang] || BUSY.en) }, 0, 'gentle'), lang: BUSY[lang] ? lang : 'en' });
 const plainShow = lang => ({ ...dress({ ...PLAIN, ...PLAIN_ABROAD[lang] }, 0, 'gentle'), lang: PLAIN_ABROAD[lang] ? lang : 'en' });
 // One show each for the other languages she speaks, so an outage never answers Spanish in English.
 const GRIEF = { id: 'grief', re: /funeral|eulogy|obituary|cremat|ashes|burial|grave|headstone|memorial|passed away|died|death|bereave|late (?:husband|wife|mum|mom|mother|dad|father|partner|brother|sister|son|daughter)/i, prop: 'letter', minutes: 9,
@@ -127,7 +138,7 @@ const TONGUES = {
     first: 'Zeg hardop wat de eerste beweging is, en doe die dan.' }
 };
 const HINTS = {
-  es: /(^|\s)(el|los|las|mi|mis|una?|al|del|para|con|llamar|hacer|limpiar|comprar|pagar|escribir|ordenar|arreglar|pedir|estudiar)(\s|$)/gi,
+  es: /(^|\s)(el|los|las|mi|mis|una?|al|del|para|con|llamar|hacer|limpiar|comprar|pagar|escribir|ordenar|arreglar|pedir|estudiar|que|mí|decir\w*|responder|enviar|mandar|cancelar|renovar|está|funciona|casero|cita|por)(\s|$)/gi,
   fr: /(^|\s)(le|les|la|mon|ma|mes|du|des|une?|au|aux|pour|chez|laver|faire|appeler|ranger|payer|écrire|réparer|prendre|répondre)(\s|$)/gi,
   de: /(^|\s)(der|die|das|den|dem|ein|eine|einen|mein|meine|meinen|meiner|zum|zur|und|für|anrufen|machen|putzen|aufräumen|bezahlen|schreiben|reparieren|kaufen)(\s|$)/gi,
   it: /(^|\s)(il|lo|gli|la|mio|mia|miei|di|del|della|una?|per|chiamare|fare|pulire|pagare|scrivere|sistemare|prenotare|lavare|rispondere)(\s|$)/gi,
@@ -147,12 +158,13 @@ function dress(r, skips, mode, task = '') {
   const pitch = mode === 'show' && skips > 0 && !TONGUES[r.id] ? AGAIN[(skips - 1) % AGAIN.length] + r.pitch : r.pitch;
   return { mode, reel: r.id, lang: TONGUES[r.id] ? r.id : 'en', prop: r.prop, minutes: r.minutes, retail: r.retail || '', pitch, but: r.but, said: r.said, gift: { title: r.gift[0], body }, first: r.first };
 }
-export function houseShow(task, { skips = 0, mode = 'show', lang = 'en', plain = false } = {}) {
+export function houseShow(task, { skips = 0, mode = 'show', lang = 'en', plain = false, busy = false } = {}) {
+  if (busy) return busyShow(lang);
   if (plain) return plainShow(lang);
   return dress(mode === 'gentle' ? (GRIEF.re.test(task) ? GRIEF : GENTLE) : TONGUES[lang] || R.find(x => x.re.test(task)) || GENERIC, skips, mode, task);
 }
 // Every show the reel can play, so each line can be recorded in advance and none is missed.
-export const everyShow = () => [...[...R, GENERIC].flatMap(r => [undefined, ...AGAIN].map((_, skips) => dress(r, skips, 'show'))), ...Object.values(TONGUES).map(r => dress(r, 0, 'show')), dress(GENTLE, 0, 'gentle'), dress(GRIEF, 0, 'gentle'), ...['en', ...Object.keys(PLAIN_ABROAD)].map(plainShow)];
+export const everyShow = () => [...[...R, GENERIC].flatMap(r => [undefined, ...AGAIN].map((_, skips) => dress(r, skips, 'show'))), ...Object.values(TONGUES).map(r => dress(r, 0, 'show')), dress(GENTLE, 0, 'gentle'), dress(GRIEF, 0, 'gentle'), ...['en', ...Object.keys(PLAIN_ABROAD)].flatMap(l => [plainShow(l), busyShow(l)])];
 
 export function houseHaggle(round, before, mode, first) {
   if (mode === 'gentle') return { line: LINES.kind[0], first: first || 'Nothing today. That counts.' };

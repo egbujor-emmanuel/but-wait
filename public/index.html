@@ -22,7 +22,7 @@
 <main id="top">
 <div class="broadcast">
   <section class="panel" aria-label="Order panel">
-    <header><h1><svg viewBox="0 0 64 64" aria-hidden="true"><path d="M8 14Q8 6 16 6H48Q56 6 56 14V36Q56 44 48 44H30L16 58V44Q8 44 8 36Z" fill="#CF2A22"/><circle cx="20" cy="25" r="4.5" fill="#FFE08A"/><circle cx="32" cy="25" r="4.5" fill="#FFE08A"/><circle cx="44" cy="25" r="4.5" fill="#FFE08A"/></svg>But Wait</h1>
+    <header><h1 id="name" tabindex="-1"><svg viewBox="0 0 64 64" aria-hidden="true"><path d="M8 14Q8 6 16 6H48Q56 6 56 14V36Q56 44 48 44H30L16 58V44Q8 44 8 36Z" fill="#CF2A22"/><circle cx="20" cy="25" r="4.5" fill="#FFE08A"/><circle cx="32" cy="25" r="4.5" fill="#FFE08A"/><circle cx="44" cy="25" r="4.5" fill="#FFE08A"/></svg>But Wait</h1>
       <button id="sound" type="button"></button></header>
     <form id="order" autocomplete="off">
       <label for="task">What have you been putting off?</label>
@@ -48,7 +48,7 @@
   <section class="screen" aria-label="On air">
     <div id="stage"></div>
     <figure id="caller" hidden><figcaption>On the line: you, next Thursday</figcaption><blockquote id="caller-text"></blockquote></figure>
-    <article id="gift" hidden aria-labelledby="gift-title"><p class="tag">Your free gift</p><h2 id="gift-title"></h2><div id="gift-body" tabindex="0" role="region" aria-labelledby="gift-title"></div><p id="gift-tip" hidden></p><p class="row"><button id="copy" type="button">Copy it</button><button id="mail" type="button">Open in email</button><button id="save" type="button">Put it in my calendar</button><button id="send" type="button">Dare a friend</button></p><p id="talk" hidden>If you would rather talk to someone, <a href="https://findahelpline.com" target="_blank" rel="noreferrer">find a free helpline in your country</a>.</p></article>
+    <article id="gift" hidden aria-labelledby="gift-title"><p class="tag">Your free gift</p><h2 id="gift-title"></h2><div id="gift-body" tabindex="0" role="region" aria-labelledby="gift-title"></div><p id="gift-tip" hidden></p><p class="row"><button id="copy" type="button">Copy it</button><button id="mail" type="button">Open in email</button><button id="save" type="button">Put it in my calendar</button><button id="send" type="button">Dare a friend</button></p><p id="talk" hidden><span id="talk-lead"></span> <a href="https://findahelpline.com" target="_blank" rel="noreferrer">find a free helpline in your country</a>.</p></article>
     <div id="sold" aria-hidden="true">Sold</div>
     <button id="hear" type="button">Press here to hear Justine</button><p id="words" aria-hidden="true"></p><p id="sound-help" role="status" hidden>She just spoke. If you heard nothing, turn up the volume, switch off silent mode and check this tab isn't muted.</p><p id="voice-note" role="status" hidden></p><p id="live" class="sr" aria-live="polite"></p>
   </section>
@@ -56,7 +56,7 @@
 </div>
 <div class="below">
   <section id="lineup" aria-labelledby="lineup-h">
-    <h2 id="lineup-h">Your line-up</h2>
+    <h2 id="lineup-h" tabindex="-1">Your line-up</h2>
     <p id="lineup-note">Everything you've put on air tonight. This list stays in your browser. Nothing on it is saved on our machine unless you leave one with her overnight, and then only that one, for seven days or until you take it back. To make a show, your task is sent to Google Gemini for the words and Deepgram for the voice.</p>
     <form id="add"><label for="add-task" class="sr">Add another task</label><input id="add-task" maxlength="300" required placeholder="something else you're avoiding"><button type="submit">Add</button></form>
     <ul id="list"></ul>

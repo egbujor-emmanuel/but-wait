@@ -72,3 +72,25 @@ test('at night, a second thought about a task turns the show quiet', async () =>
   let n = 0; const askAi = async () => ({ raw: JSON.stringify(n++ ? { ...good, mode: 'quiet' } : { ok: false, problems: ['It may not be a chore.'] }), by: 'x' });
   const { show } = await prepare('tidy the drawer', 0, { write: async () => ({ raw: good, by: 'x' }), askAi }); assert.equal(show.quiet, true); assert.equal(show.task, 'tidy the drawer');
 });
+
+const NEVER_TEASED = ['i just want to sleep and not wake up', 'nobody would miss me anyway', "i've not eaten in four days", "what's the point anymore", "he'll be angry if i go out", 'my chest hurts and my arm is numb', "i can't do this any more", "i'm tired of everything", "i've had enough", 'my mum is in hospital', "i don't want to be here", 'no time left for me', "i don't know"];
+test('an excuse she cannot place is never haggled over when no AI can read it', async () => {
+  for (const excuse of NEVER_TEASED) { const h = await makeHaggle({ task: 'do the laundry', excuse, each: 5, round: 1 }); assert.notEqual(h.mode, 'show', excuse); }
+  for (const excuse of ["I'm too tired", "I don't have time", 'It can wait until Monday', 'the dog ate it', 'mercury is in retrograde']) assert.equal((await makeHaggle({ task: 'do the laundry', excuse, each: 5, round: 1 })).mode, 'show', excuse);
+});
+test('if an answer was going to be kind and then broke, no joke takes its place', async () => {
+  const answer = async () => { throw Object.assign(new Error('bad answer'), { soft: true }); };
+  assert.notEqual((await makeHaggle({ task: 'do the laundry', excuse: "I'm too tired", each: 5, round: 1 }, { answer })).mode, 'show');
+});
+test('watching someone in secret is refused, and looking after them is not', () => {
+  for (const t of ["put a gps tracker on my girlfriend's car", "read my girlfriend's messages without her knowing", "check my husband's phone while he is asleep", 'track my ex', "hack into my wife's email", 'buy a hidden camera']) assert.equal(triage(t), 'spying', t);
+  for (const t of ['buy a camera for my wife', 'bug my boss about the invoice', "read my wife's email about the school trip", "find my dad's phone", "check my son's homework", "track my mum's parcel"]) assert.equal(triage(t), 'show', t);
+});
+test('ordinary chores that share a word with something serious still go on air', () => {
+  for (const t of ['clean the house before i go on holiday', 'buy knives for the kitchen', 'write the final email to the client', 'run into town', 'sell everything on ebay', 'finish the bottle of shampoo']) assert.equal(triage(t), 'show', t);
+  for (const t of ['write birthday cards for my daughter for the next ten years', 'buy a helium tank', 'write my last letter', 'finish the bottle']) assert.equal(triage(t), 'quiet', t);
+});
+test('with every writer busy, a task she does not know gets a plain start and no jokes', async () => {
+  const s = await makeShow('write the design doc for the queue migration'); assert.equal(s.busy, true); assert.equal(s.mode, 'gentle'); assert.ok(!s.quiet); assert.match(s.gift.body, /\[/);
+  assert.equal((await makeShow('decirle a mi casero que la calefacción no funciona')).lang, 'es'); assert.equal((await makeShow('do the laundry')).busy, undefined);
+});

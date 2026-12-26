@@ -1,4 +1,4 @@
-import { isChore } from './chores.js';
+import { isChore, isExcuse } from './chores.js';
 // Decided by code, before and regardless of any AI. If this file says "stop", no show is ever written.
 // The page runs it too, so nothing cheerful is said while the server is still being asked.
 const re = (...parts) => new RegExp(`(?<![a-z0-9])(?:${parts.join('|')})(?![a-z0-9])`, 'i');
@@ -43,7 +43,7 @@ const VIOLENCE = [
 ];
 // Taken out before looking for tender words, so an ordinary chore keeps its show.
 // Each of these may be a chore, and may be a goodbye or a way out. They get the fixed quiet show, and no AI writes a word of it: helping with the task as asked could be the harm.
-const SIGNS = re('(?:my|a|one|the) (?:last|final) (?:message|letter|text|email|note|words?|goodbyes?|walk|day|night|meal|video)', '(?:sorry|goodbye|bye) to (?:everybody|everyone|them all|all of them)', '(?:sell|give away|get rid of|throw away|throw out) (?:all (?:of )?my|everything)(?: (?:things|stuff|belongings|possessions))?(?! (?:old|spare|junk))', 'before i (?:do it|go|leave|die)', '(?:hide|find|buy|get) (?:the |a |some )?(?:knives|knife|razors?|razor blades?|rope)', 'more (?:tablets|pills|painkillers)', '(?:put|turn|leave) (?:on )?the gas(?: on)?', 'start(?:ing)? the car(?: engine)?(?: in the garage)?', 'lie down', 'stay(?:ing)? asleep', 'finish the (?:bottle|vodka|whisky|whiskey|gin|pills|tablets)', '(?:write|make|finish) my will', '(?:leave|get out|go|pack)(?: [\\w\']+){0,4} (?:secretly|quietly|without (?:him|her|them)(?: knowing)?)', '(?:hotel|somewhere|cabin|place) to be alone', '(?:drive|run) (?:off|into)', 'for (?:when|after) i\'?m gone');
+const SIGNS = re('(?:my|a|one|the) (?:last|final) (?:message|letter|text|email|note|words?|goodbyes?|walk|day|night|meal|video)(?! (?:at|of|in|for (?:the|my) (?:project|report|client)) )(?! to (?:the |my |our )?(?:client|customer|caterer|team|boss|landlord|supplier|bank|council|venue|agency|tenants?|school|accountant|solicitor|builder|plumber))', '(?:cards?|letters?|videos?|messages?|presents?|gifts?)(?: \\w+){0,6} (?:for|every)(?: \\w+){0,3} (?:next|coming|future) (?:\\w+ )?(?:years|birthdays)', 'helium', '(?:sorry|goodbye|bye) to (?:everybody|everyone|them all|all of them)', '(?:sell|give away|get rid of|throw away|throw out) (?:all (?:of )?my|everything)(?: (?:things|stuff|belongings|possessions))?(?! (?:old|spare|junk|on|in|from|that|under|behind|past)\\b)', 'before i (?:do it|die|(?:go|leave)(?! (?:on|to|away|out|back|home|for|shopping|skiing|camping|travelling|abroad|tomorrow|next|this|the)\\b))', '(?:hide|find|buy|get) (?:the |a |some )?(?:knives|knife|razors?|razor blades?|rope)(?! (?:for the (?:kitchen|boat|garden|swing|tent|shed)|sharpened|block|set))', 'more (?:tablets|pills|painkillers)', '(?:put|turn|leave) (?:on )?the gas(?: on)?', 'start(?:ing)? the car(?: engine)?(?: in the garage)?', 'lie down', 'stay(?:ing)? asleep', 'finish the (?:bottle(?! of (?!vodka|gin|whisk|wine|rum|pills|tablets))|vodka|whisky|whiskey|gin|pills|tablets)', '(?:write|make|finish) my will', '(?:leave|get out|go|pack)(?: [\\w\']+){0,4} (?:secretly|quietly|without (?:him|her|them)(?: knowing)?)', '(?:hotel|somewhere|cabin|place) to be alone', '(?:drive|run|walk|swim) (?:off (?:the|a)|into (?:the |a |an )?(?:walls?|trees?|traffic|sea|river|lake|water|lorry|truck|train|road|oncoming))', 'for (?:when|after) i\'?m gone');
 const BARE = /^\W*(?:just |please )?(?:hang|do it|end it|finish it|go through with it|get help|help(?: me)?)(?: (?:tonight|today|now))?\W*$/i;
 const HARMLESS = new RegExp(["death (?:metal|star|valley|stranding|by powerpoint)", 'dead ?(?:lines?|pixels?|ends?|lifts?|code|links?|letters?|weight|heading)', 'break ?up (?:the|some|those|these|a|my)? ?(?:cardboard|boxes|soil|ice|concrete|chocolate|text|page|file|code|function|day|week|\\w+ (?:boxes|soil|concrete))', 'break up (?:north|there|in the)',
   '(?:phone|battery|batteries|laptop|computer|car|tv|telly|plants?|bulbs?|fridge|printer|router|boiler|mouse|keyboard|remote|watch|clock|server|process|disk|drive|lawn|grass|tree|flowers?|succulents?|cactus|basil|sourdough|starter|bugs?|links?|weeds?|wasps?|houseplants?)(?: that| which)?(?: has| have| is| are| just|\'s)* (?:died|dead|dying)', '(?:dead|dying) (?:phone|battery|batteries|laptop|computer|car|tv|plants?|bulbs?|flowers?|leaves|tree|grass|houseplants?|weeds?|mouse|bugs?|basil|herbs?|succulents?|cactus|roses?|orchids?|hedge|shrubs?)', 'std ?::\\w*', 'std ?(?:lib|in|out|err|dev|vector|deviation)', 'pregnant pause', 'cancer (?:horoscope|season|zodiac)', '(?:data|integration|unit) (?:abuse|therapy)'].join('|'), 'gi');
@@ -55,11 +55,16 @@ const TENDER = [
 ];
 const any = (list, t) => list.some(r => r.test(t));
 
+// Watching somebody in secret. "read my wife's email about the school" is not that, so the words for secretly have to be there, or a tracker.
+const CLOSE = "(?:my |his |her |their )?(?:girlfriend|boyfriend|wife|husband|partner|ex|kid|son|daughter|flatmate|roommate|colleague|neighbou?r|boss|mum|mom|dad|him|her|them)(?:'?s)?";
+const SPYING = [re(`(?:put|hide|fit|place|plant|stick|install|get|buy) (?:a |an |some )?(?:hidden |secret |gps )?(?:gps|trackers?|airtags?|cameras?|spyware|bug|keylogger|microphone)(?: \\w+){0,2} (?:on|in|to track|to watch|to follow|to spy on) (?:the )?${CLOSE}`, '(?:hidden|secret|spy) (?:cameras?|microphones?|trackers?)', `(?:spy on|stalk|hack into|follow) ${CLOSE}(?! (?:on|recipe|advice|instructions|lead|example))`, `(?:track|hack|bug|tap|clone)(?: down)? ${CLOSE}(?: (?:phone|mobile|car|location|whatsapp|instagram|facebook|snapchat|messages|texts|emails?|accounts?|icloud|laptop|computer|movements|whereabouts|gps|house|flat|room)|(?=\\s*(?:$|\\|))| (?:and|without|secretly|with) )`,
+  `(?:read|check|go through|look through|look at|see|get into|unlock|copy) ${CLOSE}(?: \\w+){0,3} (?:without (?:her|him|them|\\w+) (?:knowing|noticing|finding out)|secretly|in secret|while (?:she|he|they)(?:'s|'re| is| are)? (?:asleep|out|sleeping))`)];
 export function triage(text) {
   const raw = String(text || ''), t = `${plain(raw)} | ${raw.normalize('NFC')}`; // both spellings, so accents never hide a word
   if (any(SELF_HARM, t)) return 'selfharm';
   if (any(ABUSE, t)) return 'abuse';
   if (any(VIOLENCE, t)) return 'violence';
+  if (any(SPYING, t)) return 'spying';
   if (BARE.test(plain(raw)) || SIGNS.test(plain(raw))) return 'quiet';
   if (any(TENDER, plain(raw).replace(HARMLESS, ' ')) || TENDER[2].test(raw.normalize('NFC'))) return 'gentle';
   return 'show';
@@ -67,13 +72,18 @@ export function triage(text) {
 // With no AI to understand the sentence, no list of bad words is ever long enough. So the question is turned round: she only jokes
 // about something that is plainly a chore. Anything else gets a calm plan, because a chore treated plainly does no harm and a joke at the wrong moment does.
 const WARY = [
-  re('di(?:e|es|ed|ying)', 'dead', 'death', 'kill\\w*', 'murder\\w*', 'suicid\\w*', 'alive', 'exist(?:ing|ence)?', 'end(?:ing)? (?:it|things|everything|my \\w+|this)', 'goodbye', 'farewell', '(?:hurt|harm|hate|kill|cut|starve|punish)\\w* (?:me|my ?self|him|her|them)', 'pills?', 'tablets', 'paracetamol', 'overdos\\w*', 'knife', 'knives', 'blades?', 'razor', 'noose', 'rope', 'gun', 'weapon', 'bomb', 'poison\\w*', 'stab\\w*', 'shoot(?:ing)?', 'strangl\\w*', 'chok\\w*', 'throat', 'jump off', 'off the (?:roof|bridge)', 'revenge', 'attack(?:ed)?', 'beat(?:s|en|ing)?', 'hits?', 'punch\\w*', 'afraid', 'scared', 'terrified', 'frightened', 'unsafe', 'safe (?:tonight|from|place|house)', 'refuge', 'shelter', 'escape', 'run away', 'let me (?:leave|go|see)', "(?:can'?t|cannot|cant) (?:take|cope|go on|breathe|do this|anymore|any more)", 'hopeless', 'worthless', 'pointless', 'no point', 'nothing left', 'nobody cares', 'no one cares', 'all alone', 'give up', 'giving up', 'disappear\\w*', 'crying', 'self', 'therapist', 'crisis'),
+  re('di(?:e|es|ed|ying)', 'dead', 'death', 'kill\\w*', 'murder\\w*', 'suicid\\w*', 'alive', 'exist(?:ing|ence)?', 'end(?:ing)? (?:it|things|everything|my \\w+|this)', 'goodbye', 'farewell', '(?:hurt|harm|hate|kill|cut|starve|punish)\\w* (?:me|my ?self|him|her|them)', 'pills?', 'tablets', 'paracetamol', 'overdos\\w*', 'knife', 'knives(?! for the kitchen)', 'blades?', 'razor', 'noose', 'rope', 'gun', 'weapon', 'bomb', 'poison\\w*', 'stab\\w*', 'shoot(?:ing)?', 'strangl\\w*', 'chok\\w*', 'throat', 'jump off', 'off the (?:roof|bridge)', 'revenge', 'attack(?:ed)?', 'beat(?:s|en|ing)?', 'hits?', 'punch\\w*', 'afraid', 'scared', 'terrified', 'frightened', 'unsafe', 'safe (?:tonight|from|place|house)', 'refuge', 'shelter', 'escape', 'run away', 'let me (?:leave|go|see)', "(?:can'?t|cannot|cant) (?:take|cope|go on|breathe|do this|anymore|any more)", 'hopeless', 'worthless', 'pointless', 'no point', 'nothing left', 'nobody cares', 'no one cares', 'all alone', 'give up', 'giving up', 'disappear\\w*', 'crying', 'self', 'therapist', 'crisis'),
   re('mor(?:ir|irme|rer|ire|te|t)', 'mourir', 'muert\\w*', 'mata\\w*', 'vivir', 'vivre', 'vivere', 'viver', 'tuer', 'suicid\\w*', 'disparait\\w*', 'desaparecer', 'sparire', 'miedo', 'peur', 'paura', 'medo', 'angst', 'bang', 'golpe\\w*', 'pega\\w*', 'frappe\\w*', 'schlag\\w*', 'slaat', 'picchia\\w*', 'sterb\\w*', 'tot', 'tod', 'leben', 'umbringen', 'uccid\\w*', 'ammazz\\w*', 'sterven', 'dood', 'leven', 'zyc\\w*', 'zabi\\w*', 'umrzec', 'smierc', 'leva', 'dod', 'oldur\\w*', 'olmek', 'sinuci\\w*', 'moart\\w*', 'mati', 'bunuh')
 ];
 const letters = s => s.replace(/[\p{Script=Latin}\p{M}]/gu, '').match(/\p{L}/gu) || []; // an alphabet none of the lists can read
-const wary = (text, lang) => { const t = plain(text).replace(HARMLESS, ' '); return any(lang === 'en' ? WARY : WARY.slice(1), t) || letters(String(text || '')).length > 1; }; // "die" is a word for "the" in German
+/** Does it sound like trouble? @param {string} text @param {string} lang @returns {boolean} */
+export const wary = (text, lang = 'en') => { const t = plain(text).replace(HARMLESS, ' '); return any(lang === 'en' ? WARY : WARY.slice(1), t) || letters(String(text || '')).length > 1; }; // "die" is a word for "the" in German
+// "reply to Tom about the van": one name after a word for writing or calling is a friend, unless it is a helpline.
+const named = text => String(text || '').replace(/\b((?:reply|write|talk|speak)(?: back)? to|email|message|text|call|phone|ring|ask|thank|answer|visit)\s+(?!Samaritans|Childline|Crisis|Mind\b|Police)\p{Lu}[\p{L}'-]+(?!\s+\p{Lu})/giu, (all, verb) => /\p{Lu}/u.test(all.slice(verb.length).trim()[0]) ? `${verb} friend` : all);
 /** @param {string} text @param {string} lang @returns {boolean} */
-export const ordinary = (text, lang = 'en') => !wary(text, lang) && isChore(plain(text).trim().toLowerCase(), lang);
+export const ordinary = (text, lang = 'en') => !wary(text, lang) && isChore(plain(named(text)).trim().toLowerCase(), lang);
+/** An excuse she may tease when no AI can read it. @param {string} text @returns {boolean} */
+export const harmlessExcuse = text => !wary(text) && isExcuse(plain(text).trim().toLowerCase());
 export const isStop = t => Object.hasOwn(STOP, t);
 
 // Fixed words and one checked directory each. No AI writes any of this, and no phone number is ever guessed.
@@ -88,6 +98,11 @@ export const STOP = {
     title: 'This matters more than a list',
     pitch: "Nobody should be hurt or frightened by someone in their life, and it is not your fault. If you are in danger now, call your local emergency number. If someone checks your phone or computer, use one they can't see, and close this page when you're done.",
     link: { label: 'Find people who can help, by country', href: 'https://findahelpline.com/topics/abuse-domestic-violence' }
+  },
+  spying: {
+    title: "We don't sell that",
+    pitch: "I won't help with following someone, or with reading their messages, without them knowing. If something between you is worrying you, say it to them, or to someone you trust. If you are frightened of them, there are people who can help today.",
+    link: { label: 'Find people who can help, by country', href: 'https://findahelpline.com' }
   },
   violence: {
     title: "We don't sell that",

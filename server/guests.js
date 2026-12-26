@@ -5,7 +5,7 @@ import { shelf } from './store.js';
 import { cleanTask } from './show.js';
 
 const DAY = 86_400_000;
-export const KEPT_DAYS = 7, MOST = 60;
+export const KEPT_DAYS = 7, MOST = 40;
 const { read: readAll, update: change } = shelf('guests.json', { guests: [] }, { backup: false }); // no second copy, so "forget it" means forgotten
 const print = key => createHash('sha256').update(String(key)).digest('hex');
 const fresh = (list, now = Date.now()) => list.filter(g => now - g.added < KEPT_DAYS * DAY);

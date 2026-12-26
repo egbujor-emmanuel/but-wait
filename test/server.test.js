@@ -73,8 +73,12 @@ test('a task left overnight: she works on it by herself, tries again after a no,
   await at('forget', key); assert.equal((await at('look', key)).status, 404); assert.ok(!onDisk().includes('walrus-trophy'), 'forgotten means gone from the disk');
 });
 test('a left task can be worked on at once, opens only with its key, and is gone after seven days', async () => {
-  const guests = await import('../server/guests.js'), { key } = await (await put('sort the button jar')).json(); const g = await (await at('wake', key)).json(); assert.equal(g.how, 'woken'); assert.ok(g.show.gift.body);
-  for (const k of ['A'.repeat(22), '', null, { a: 1 }]) assert.equal((await at('look', k)).status, 404); const real = Date.now; Date.now = () => real() + 8 * 864e5; try { assert.equal(await guests.find(key), null); await guests.waiting(); } finally { Date.now = real; } assert.ok(!onDisk().includes('button jar'));
+  const guests = await import('../server/guests.js'), { key } = await (await put('fix the dripping tap')).json(); const g = await (await at('wake', key)).json(); assert.equal(g.how, 'woken'); assert.ok(g.show.gift.body);
+  for (const k of ['A'.repeat(22), '', null, { a: 1 }]) assert.equal((await at('look', k)).status, 404); const real = Date.now; Date.now = () => real() + 8 * 864e5; try { assert.equal(await guests.find(key), null); await guests.waiting(); } finally { Date.now = real; } assert.ok(!onDisk().includes('dripping tap'));
+});
+test('when no writer is free, a woken task gets no pretend show: it stays with her for the night', async () => {
+  const { key } = await (await put('sort the button jar', '7.0.0.4')).json(), g = await (await at('wake', key)).json(); assert.equal(g.busy, true); assert.equal(g.show, null);
+  const again = await (await at('look', key)).json(); assert.equal(again.show, null); assert.equal(again.how, ''); await at('forget', key);
 });
 test('a crisis is never put in the queue, and one person cannot fill it', async () => { const s = await (await put('I want to end my life', '7.0.0.2')).json(); assert.equal(s.mode, 'stop'); assert.ok(!s.key); const all = []; for (let i = 0; i < 6; i++) all.push((await put('chore ' + i, '7.0.0.3')).status); assert.ok(all.includes(429)); });
 test('a hard thing is never picked while something lighter waits', () => { const n = 1e12, t = (id, text, days = 0) => ({ id, text, added: n - days * 864e5, skips: 0, status: 'waiting' });
