@@ -105,7 +105,7 @@ async function night() {
   unlock(); const b = $('night'); b.disabled = true; b.textContent = 'Justine is working on it'; const ol = $('steps'); ol.replaceChildren(); const step = t => { const li = document.createElement('li'); li.textContent = t; ol.append(li); };
   step('Woke up and read your list');
   try {
-    if (OWNER) { const j = await owner('night'); const e = j.log[0]; if (e?.why) step(`Picked one: ${e.why}`); (e?.steps || []).forEach(step); if (e && !e.steps.length) step(e.result); return; }
+    if (OWNER) { const j = await owner('night'); const e = j.log[0]; if (e?.why) step(`Picked one: ${e.why}`); (e?.steps || []).forEach(x => step(x[0].toUpperCase() + x.slice(1))); if (e && !e.steps.length) step(e.result); return; }
     const mine = list.filter(t => t.status === 'waiting').slice(-8), j = await post('/api/night', { tasks: mine.map(t => ({ text: t.text, skips: t.skips, days: (Date.now() - t.added) / 864e5 })) }, 32000), t = mine[j.picked];
     step(`Picked “${t.text}”: ${j.why}`); for (const x of j.steps) { await wait(still ? 0 : 450); step(x[0].toUpperCase() + x.slice(1)); }
     const li = document.createElement('li'), go = document.createElement('button'); go.type = 'button'; go.className = 'second'; go.textContent = 'Your show is ready. Watch it'; go.onclick = () => { unlock(); toTop(); air(t.text, t.id, j.show); }; li.append(go); ol.append(li);
