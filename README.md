@@ -53,23 +53,25 @@ A chat window can write a sales pitch. It can't keep your list, notice you've sa
 | Part of Sprites | What it does here |
 |---|---|
 | **Gemini connector** | Reads what you hold up, writes the show, does the work, checks the work and answers your excuses. If one model is slow or refuses, the next one is asked. At night, with nobody waiting, she uses slower and more careful models |
+| **Custom API connector, for Groq** | The understudies. When Gemini is busy or has used up its day, open models take over in about a second, and another reads photos. They are quicker than they are careful, so a separate model has to say how the task should be taken before they may write a word. On [47 lines that somebody in trouble might type](evidence/understudy-judge-2026-12-26.json) it let none through as a joke |
 | **Deepgram connector** | Gives her a voice in six languages, gives the caller a different one, and turns your phone call into words |
 | **Automation** | Wakes the Sprite at two, runs the night shift and lets it sleep again |
 | **Service** | Serves the channel at the Sprite's public address |
 | **Disk** | Keeps the owner's list, the tasks left overnight, the prepared shows, the recordings and the log |
 | **Box connector** (optional) | The owner's in-tray. Photograph a letter into the **But Wait** folder in Box, and at two she reads it, puts it on the list, does the work and files the answer in the folder's **Finished** shelf as a Word document, with the parts only you know marked in yellow. She opens that one folder, and never deletes, replaces or shares anything |
 
-The app never holds a Gemini or Deepgram key. Those calls go through the Sprite's connector gateway.
+The app never holds a Gemini, Groq, Deepgram or Box key. Those calls go through the Sprite's connector gateway.
 
 ```mermaid
 flowchart LR
   V[Visitor types or says a task] --> T{Safety rules in code}
-  F[Visitor shows a photo, PDF or text] --> G[Two Gemini models read it separately] --> K{Code compares every figure} --> T
+  F[Visitor shows a photo, PDF or text] --> G[Two models read it separately] --> K{Code compares every figure} --> T
   T -- danger --> H[Help, no show]
   T -- anything else --> W[Gemini connector]
   W --> C{Checks in code}
   C -- complete --> S[The show]
-  C -- broken, or no answer --> R[House reel, or a plain start]
+  C -- broken, or no answer --> J{A second model judges how to take it} --> Q[Groq connector] --> E{The same checks} --> S
+  E -- broken, or no answer --> R[House reel, or a plain start]
   R --> S
   S --> D[Deepgram connector] --> P[Justine says it]
   P -- an excuse --> X[Code cuts the price, she answers] --> P
@@ -118,7 +120,7 @@ Open http://localhost:8080. Away from a Sprite it plays the house reel, with her
 npm test
 ```
 
-To run it on your own Sprite, install the [`fly` command](https://fly.io/docs/flyctl/install/), connect Gemini and Deepgram in the Sprite's connector settings, and run this from the folder (on Windows, in Git Bash):
+To run it on your own Sprite, install the [`fly` command](https://fly.io/docs/flyctl/install/), connect Gemini and Deepgram in the Sprite's connector settings (and, if you like, Box, and Groq as a Custom API with the base URL `https://api.groq.com`), and run this from the folder (on Windows, in Git Bash):
 
 ```
 sh scripts/deploy.sh your-sprite-name
@@ -145,6 +147,7 @@ Your private channel is at `/my-channel`, and its key is in `/home/sprite/data/o
 | `server/night.js`, `server/choose.js`, `server/open.js` | The night shift, how it picks a task, and the open show |
 | `server/box.js`, `server/word.js` | The owner's in-tray in Box, and the Word files she leaves there |
 | `server/guests.js` | Tasks visitors leave with her: the private link, the seven days, the forgetting |
+| `server/judge.js` | The gate in front of the understudies |
 | `server/connectors.js` | Every call through the Sprite's gateway |
 | `server/lines.js`, `server/voice.js` | What she says out loud, and in which voice |
 | `public/stage.js` | Justine and the set, drawn in SVG |

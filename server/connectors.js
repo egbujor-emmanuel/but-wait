@@ -2,7 +2,8 @@
 import { execFile } from 'node:child_process';
 import { promisify } from 'node:util';
 import { SYSTEM, SCHEMA, userPrompt, validate, HAGGLE_SYSTEM, HAGGLE_SCHEMA, hagglePrompt, readAnswer } from './show.js';
-import { triage } from './safety.js';
+import { triage, ordinary, harmlessExcuse } from './safety.js';
+import { JUDGE, JUDGE_SCHEMA, judgePrompt, verdict, heldTo } from './judge.js';
 import { openBox } from './box.js';
 import { READ, READ_SCHEMA, reading, agree } from './paper.js';
 const run = promisify(execFile);
@@ -40,16 +41,17 @@ export async function gateway(provider) {
 export const warmUp = () => Promise.all(['gemini', 'groq', 'deepgram', 'box'].map(gateway));
 
 // A refusal often says when to ask again. Before then, asking is a waste of the viewer's time.
-export function comeBack(text, now = Date.now()) {
+export function comeBack(text, after = '', now = Date.now()) {
   if (/PerDay/.test(text)) return Infinity;
-  const s = Number(/"retryDelay":\s*"([\d.]+)s"/.exec(text)?.[1]);
+  const s = Number(/"retryDelay":\s*"([\d.]+)s"/.exec(text)?.[1] || after);
   return s > 0 ? now + s * 1000 : 0;
 }
 const rest = new Map(); // provider -> time until which we leave it alone after a refusal
 const resting = p => (rest.get(p) || 0) > Date.now();
+const ORDERED = new Set(['gemini', 'groq']);
 async function call(provider, path, init, ms, key = provider) {
   // key: what to leave alone after a refusal (Google counts each model separately)
-  if (provider !== 'gemini' && resting(key)) throw new Error(`${key} is resting`); // writers are put in order by ask() instead
+  if (!ORDERED.has(provider) && resting(key)) throw new Error(`${key} is resting`); // writers are put in order by ask() instead
   const base = await gateway(provider);
   if (!base) throw Object.assign(new Error(`${provider} not connected`), { until: Infinity });
   let r;
@@ -60,7 +62,7 @@ async function call(provider, path, init, ms, key = provider) {
     throw e;
   } // slow or unreachable: the next viewers should not wait for it too
   if (!r.ok) {
-    const until = r.status === 429 ? comeBack(await r.text().catch(() => '')) : 0;
+    const until = r.status === 429 ? comeBack(await r.text().catch(() => ''), r.headers.get('retry-after')) : 0;
     if (until) {
       rest.set(key, Math.min(until, Date.now() + 1_800_000)); // ask the others first, and look again in half an hour at the latest
       throw Object.assign(new Error(until === Infinity ? `${key} has done its share for today` : `${key} wants a minute`), { until });
@@ -123,7 +125,27 @@ async function gemini(
   );
 }
 
-async function groq(system, prompt, _schema, ms) {
+// Groq runs open models from other makers, each with its own free allowance: a second company to ask when Google is busy or used up.
+export const GROQ_MODELS = (process.env.GROQ_MODELS || 'openai/gpt-oss-120b,openai/gpt-oss-20b').split(',');
+const CAREFUL = 'qwen/qwen3.8-27b'; // the one that can look at a picture, and the one that notices when a line is not a chore. It never writes
+const SEES = new Set(['image/jpeg', 'image/png', 'image/webp']),
+  MOST_SEEN = 3_000_000; // bytes
+/** The same shape, in the form strict mode asks for. */
+export const strict = s => ({
+  ...s,
+  ...(s.properties
+    ? { properties: Object.fromEntries(Object.entries(s.properties).map(([k, v]) => [k, strict(v)])), additionalProperties: false }
+    : {}),
+  ...(s.items ? { items: strict(s.items) } : {}),
+});
+async function groq(model, system, prompt, schema, ms, { file, temperature = 1, tokens = 1800 } = {}) {
+  const exact = model.startsWith('openai/'), // these can be held to a shape; the others are shown it
+    said = file
+      ? [
+          { type: 'text', text: prompt },
+          { type: 'image_url', image_url: { url: `data:${file.mimeType};base64,${file.data}` } },
+        ]
+      : prompt;
   const r = await call(
     'groq',
     '/openai/v1/chat/completions',
@@ -131,23 +153,44 @@ async function groq(system, prompt, _schema, ms) {
       method: 'POST',
       headers: json,
       body: JSON.stringify({
-        model: 'openai/gpt-oss-120b',
-        temperature: 1,
-        max_completion_tokens: 2400,
-        reasoning_effort: 'low',
-        response_format: { type: 'json_object' },
+        model,
+        temperature,
+        max_completion_tokens: tokens,
+        reasoning_effort: exact ? 'low' : 'none',
+        response_format: exact
+          ? { type: 'json_schema', json_schema: { name: 'answer', strict: true, schema: strict(schema) } }
+          : { type: 'json_object' },
         messages: [
-          { role: 'system', content: system + '\nReturn one JSON object only, with the fields described.' },
-          { role: 'user', content: prompt },
+          {
+            role: 'system',
+            content: exact ? system : `${system}\nReturn one JSON object that fits this schema: ${JSON.stringify(schema)}`,
+          },
+          { role: 'user', content: said },
         ],
       }),
     },
     ms,
+    model,
   );
   return (await r.json()).choices?.[0]?.message?.content || '';
 }
-const WRITERS = [...MODELS.map(m => [m, (...a) => gemini(m, ...a)]), ['groq', groq]];
+const RESERVES = GROQ_MODELS.map(m => [m, (system, prompt, schema, ms) => groq(m, system, prompt, schema, ms)]);
+const WRITERS = MODELS.map(m => [m, (...a) => gemini(m, ...a)]);
 const NIGHT_WRITERS = NIGHT_MODELS.map(m => [m, (...a) => gemini(m, ...a, 'low')]);
+const withReserves = (writers, weigh) => inOrder([...writers, ...(weigh ? RESERVES.map(([by, fn]) => [by, heldTo(weigh, fn)]) : RESERVES)]);
+// One verdict for each task, however many writers ask for it. A line made only of ordinary chore words doesn't need one.
+function weighing(task, { excuse = '', paper = '' } = {}) {
+  let said;
+  const judge = async () => {
+    if (ordinary(task) && !paper && (!excuse || harmlessExcuse(excuse))) return 'show';
+    return verdict(await groq(CAREFUL, JUDGE, judgePrompt(task, { excuse, paper }), JUDGE_SCHEMA, 5000, { temperature: 0, tokens: 400 }));
+  };
+  return () =>
+    (said ||= judge().catch(e => {
+      said = null;
+      throw e;
+    }));
+}
 const HEAD_START = 2300; // a slow writer gets company: the next one starts, and the first good answer wins
 
 export function race(writers, { check = () => {}, headStart = HEAD_START } = {}) {
@@ -203,20 +246,20 @@ export async function persist(go, { budget, pause = 1000 }) {
     }
   }
 }
-export const ask = (system, prompt, schema, { ms = 6000, budget = 11_000, check } = {}) =>
+export const ask = (system, prompt, schema, { ms = 6000, budget = 11_000, check, weigh } = {}) =>
   persist(
     left =>
       race(
-        inOrder(WRITERS).map(([by, fn]) => [by, () => fn(system, prompt, schema, Math.min(ms, left))]),
+        withReserves(WRITERS, weigh).map(([by, fn]) => [by, () => fn(system, prompt, schema, Math.min(ms, left))]),
         { check },
       ),
     { budget },
   );
-export const askAtNight = (system, prompt, schema, { check } = {}) =>
+export const askAtNight = (system, prompt, schema, { check, weigh } = {}) =>
   persist(
     () =>
       race(
-        inOrder(NIGHT_WRITERS).map(([by, fn]) => [by, () => fn(system, prompt, schema, 40_000)]),
+        withReserves(NIGHT_WRITERS, weigh).map(([by, fn]) => [by, () => fn(system, prompt, schema, 40_000)]),
         { check, headStart: 15_000 },
       ),
     { budget: 80_000, pause: 10_000 },
@@ -236,16 +279,21 @@ const careful = (task, paper) => {
   };
 };
 export const writer = (task, skips, last, paper) =>
-  ask(SYSTEM, userPrompt(task, skips, last, paper), SCHEMA, { check: careful(task, paper) });
+  ask(SYSTEM, userPrompt(task, skips, last, paper), SCHEMA, { check: careful(task, paper), weigh: weighing(task, { paper }) });
 export const patientWriter = (task, skips, last, paper) =>
-  ask(SYSTEM, userPrompt(task, skips, last, paper), SCHEMA, { check: careful(task, paper), budget: 20_000 });
+  ask(SYSTEM, userPrompt(task, skips, last, paper), SCHEMA, {
+    check: careful(task, paper),
+    weigh: weighing(task, { paper }),
+    budget: 20_000,
+  });
 export const nightWriter = (task, skips, last, paper) =>
-  askAtNight(SYSTEM, userPrompt(task, skips, last, paper), SCHEMA, { check: careful(task, paper) });
+  askAtNight(SYSTEM, userPrompt(task, skips, last, paper), SCHEMA, { check: careful(task, paper), weigh: weighing(task, { paper }) });
 export const answer = (task, excuse, each, held) =>
   ask(HAGGLE_SYSTEM, hagglePrompt(task, excuse, each, held), HAGGLE_SCHEMA, {
     ms: 5000,
     budget: 8000,
     check: raw => readAnswer(raw, task, excuse),
+    weigh: weighing(task, { excuse }),
   });
 
 /* ---- reading what a viewer holds up: two models look at it separately ---- */
@@ -296,7 +344,11 @@ export async function readPaper(bytes, type, { budget = 20_000 } = {}) {
         MODELS.map(m => [
           m,
           () => gemini(m, READ, prompt, READ_SCHEMA, Math.min(12_000, left), 'minimal', { file, temperature: 0, tokens: 2600 }),
-        ]),
+        ]).concat(
+          text || (SEES.has(type) && bytes.length <= MOST_SEEN)
+            ? [[CAREFUL, () => groq(CAREFUL, READ, prompt, READ_SCHEMA, Math.min(12_000, left), { file, temperature: 0, tokens: 1400 })]]
+            : [],
+        ),
       );
   return agree(await persist(left => lookTwice(readers(left)), { budget }));
 }
@@ -329,6 +381,10 @@ export async function speak(text, voice) {
 export const ownersBox = async () =>
   (await gateway('box')) ? openBox((path, init = {}, ms = 12_000, key = 'box') => call('box', path, init, ms, key)) : null;
 export async function status() {
-  const [g, d, b] = await Promise.all(['gemini', 'deepgram', 'box'].map(async p => Boolean(await gateway(p)) && !resting(p)));
-  return { writer: (g && MODELS.find(m => !resting(m))) || 'house reel', voice: d ? 'deepgram' : 'words on screen', box: b };
+  const [g, q, d, b] = await Promise.all(['gemini', 'groq', 'deepgram', 'box'].map(async p => Boolean(await gateway(p)) && !resting(p)));
+  return {
+    writer: (g && MODELS.find(m => !resting(m))) || (q && GROQ_MODELS.find(m => !resting(m))) || 'house reel',
+    voice: d ? 'deepgram' : 'words on screen',
+    box: b,
+  };
 }

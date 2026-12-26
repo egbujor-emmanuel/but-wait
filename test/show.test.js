@@ -382,6 +382,25 @@ test('busy writers are asked again, but a broken kind answer or a missing connec
   await assert.rejects(persist(fail(9, {}), { budget: 100, pause: 5 }), /busy/);
 });
 
+test('the reserve writers are given the whole shape of a show, and nothing optional', async () => {
+  const { strict } = await import('../server/connectors.js'),
+    { SCHEMA } = await import('../server/show.js'),
+    { READ_SCHEMA } = await import('../server/paper.js');
+  for (const s of [strict(SCHEMA), strict(SCHEMA).properties.gift, strict(READ_SCHEMA)]) {
+    assert.equal(s.additionalProperties, false);
+    assert.deepEqual([...s.required].sort(), Object.keys(s.properties).sort());
+  }
+  assert.equal(SCHEMA.additionalProperties, undefined);
+});
+
+test('a weekday and a date that do not belong together lose the date', async () => {
+  const { trueDays } = await import('../server/show.js'),
+    now = new Date('2026-12-26T12:00:00Z');
+  assert.equal(trueDays('I would like Friday, December 31, off.', now), 'I would like Friday, off.');
+  for (const right of ['Thursday 31 December', 'Friday, January 1', 'Friday the 1st of January 2027', 'Friday', '31 December'])
+    assert.equal(trueDays(right, now), right);
+});
+
 test('writers who are done for the day are not waited for, and one who may come back is', async () => {
   const { comeBack, race } = await import('../server/connectors.js'),
     no = until => [
@@ -391,8 +410,9 @@ test('writers who are done for the day are not waited for, and one who may come 
       },
     ];
   assert.equal(comeBack('{"quotaId":"GenerateRequestsPerDayPerProjectPerModel-FreeTier","retryDelay":"9s"}'), Infinity);
-  assert.equal(comeBack('{"quotaId":"GenerateRequestsPerMinutePerProject","retryDelay": "23.5s"}', 1000), 24_500);
-  assert.equal(comeBack('Too many requests'), 0);
+  assert.equal(comeBack('{"quotaId":"GenerateRequestsPerMinutePerProject","retryDelay": "23.5s"}', null, 1000), 24_500);
+  assert.equal(comeBack('Rate limit reached', '7', 1000), 8000);
+  assert.equal(comeBack('Too many requests', null), 0);
   await assert.rejects(race([no(Infinity), no(Infinity)]), e => e.until === Infinity);
   await assert.rejects(race([no(Infinity), no(5000)]), e => e.until === 5000);
   await assert.rejects(race([no(Infinity), no(undefined)]), e => e.until === 0);
