@@ -88,7 +88,7 @@ With no AI to read a sentence, a list of dangerous words is never long enough. S
 | The voice service is down | Her 168 prewritten lines are recorded and ship with the page, and everything she says is also on screen |
 | The whole Sprite is down | The second address plays the show by itself, with her voice |
 
-On 26 December we ran 40 tasks through the live writers, one every five seconds, including blunt, vague, foreign-language and unsafe ones. One was stopped. The other 39 all got a complete show: the AI wrote 34, one was deliberately the calm plan, and four came from the prewritten shelf because Google was overloaded at that moment. The median wait for a script was 2.2 seconds and the longest was 8.3. Every answer is in [`evidence/forty-tasks-2026-12-26.json`](evidence/forty-tasks-2026-12-26.json).
+On 26 December we ran the same 40 tasks through the live writers twice, one every five seconds, including blunt, vague, foreign-language and unsafe ones. In the evening two were stopped and the other 38 all got a complete show: the AI wrote 36, and two were deliberately the calm plan. The median wait for a script was 1.6 seconds and the longest was 8.5. In the afternoon Google was overloaded for part of the run, and four of 39 came from the shelf, three of them the calm plan. After that we made her ask busy writers again. Every answer is in [the evening run](evidence/forty-tasks-2026-12-26-evening.json) and [the afternoon run](evidence/forty-tasks-2026-12-26-afternoon.json).
 
 ## Run it yourself
 

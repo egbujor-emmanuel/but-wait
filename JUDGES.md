@@ -22,4 +22,4 @@ Everything here works on [the live channel](https://but-wait-cakfq.sprites.app) 
 | Nothing a visitor types is stored unless they leave it with her | `test/server.test.js` searches every file on the disk for a visitor's words, before and after **Forget it** |
 | She doesn't joke at a crisis, even offline | `evidence/phrases.mjs`: 220 sentences, and the excuses in `test/safety.test.js`, checked by `npm test` |
 | The AI does not set the price | `cheaper()` in `server/show.js` |
-| The rules hold | `npm test`: 75 tests, no network needed |
+| The rules hold | `npm test`: 76 tests, no network needed |
