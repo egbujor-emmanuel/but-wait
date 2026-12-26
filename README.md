@@ -78,7 +78,7 @@ flowchart LR
 
 The AI writes, and ordinary code decides. The safety rules run in your browser and again on the Sprite before any AI is asked. The price you haggle down is set by code. Before a show airs, code throws out answers with missing parts, removes phone numbers and links you didn't type, takes out opening hours, laws and prices she couldn't have looked up, and replaces claims she can't make, such as "I've already called them".
 
-With no AI to read a sentence, a list of dangerous words is never long enough. So the question is turned round: offline she only jokes when every word is an ordinary chore word. Anything else gets a calm plan and a link to someone to talk to. [`evidence/phrases.mjs`](evidence/phrases.mjs) has the 220 sentences the tests hold her to.
+With no AI to read a sentence, a list of dangerous words is never long enough. So the question is turned round: offline she only jokes when every word is an ordinary chore word. Anything else gets a calm plan and a link to someone to talk to. With the AI on, a sentence that might be a goodbye or a way out of a frightening home gets that same calm plan. The AI may only say that it isn't sure: every word on air was written by a person. [`evidence/phrases.mjs`](evidence/phrases.mjs) has the 220 sentences the tests hold her to.
 
 | What breaks | What you get |
 |---|---|

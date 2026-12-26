@@ -1,6 +1,7 @@
 import { makeStage } from './stage.js';
 import { LINES, parts, voiceFor, recording } from '/house/lines.js';
-import { triage, isStop, STOP, ordinary } from '/house/safety.js';
+import { triage as decide, isStop, STOP, ordinary } from '/house/safety.js';
+const triage = t => { const k = decide(t); return k === 'quiet' ? 'gentle' : k; }; // on screen the two look the same
 import { drawGift, giftText } from './gift.js';
 import { saveEvent } from './calendar.js';
 import { unlock, isMuted, setMuted, stop as hush, fetchVoice, sayLine, ding, onOutcome, canListen, listen } from './audio.js';

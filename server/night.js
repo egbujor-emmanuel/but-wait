@@ -1,7 +1,7 @@
 // The night shift. A Sprite automation wakes the machine, runs this, and lets it go back to sleep.
 import { pathToFileURL } from 'node:url';
 import * as store from './store.js';
-import { makeShow, validate, userPrompt, finish, SYSTEM, SCHEMA } from './show.js';
+import { makeShow, validate, userPrompt, finish, quietShow, SYSTEM, SCHEMA } from './show.js';
 import { writer, ask, saveToBox } from './connectors.js';
 import { audio } from './voice.js';
 import { parts, voiceFor, LINES } from './lines.js';
@@ -18,6 +18,7 @@ const parse = raw => JSON.parse(raw.slice(raw.indexOf('{'), raw.lastIndexOf('}')
 export async function prepare(task, skips, { write = writer, askAi = ask, last = '' } = {}) {
   const show = await makeShow(task, { skips, last, writer: write });
   if (show.mode === 'stop') return { show, steps: ['Stopped, because this needs a person and not a show'], caught: [] };
+  if (show.quiet) return { show, steps: ['Kept it quiet, with words a person wrote'], caught: [] };
   if (show.source === 'house') return { show, steps: ['Used a show from the shelf'], caught: [] };
   const wrote = `Wrote it with ${show.source}`;
   try {
@@ -25,7 +26,7 @@ export async function prepare(task, skips, { write = writer, askAi = ask, last =
     if (v.ok || !v.problems?.length) return { show, steps: [wrote, 'Checked the gift, and it was fine'], caught: [] };
     const caught = v.problems.slice(0, 4).map(p => String(p).slice(0, 160)), again = await askAi(SYSTEM, `${userPrompt(task, skips, last)}\nYour last gift had problems. Fix them: ${caught.join('; ')}`, SCHEMA);
     const s = validate(again.raw, show.mode, task);
-    if (s.mode === 'stop') return { show, steps: [wrote], caught: [] };
+    if (s.mode === 'stop' || s.mode === 'quiet') return { show: quietShow(show.task), steps: [wrote, 'Read it again and kept it quiet instead'], caught: [] };
     return { show: finish(show.task, s, again.by || show.source), steps: [wrote, `Found ${caught.length === 1 ? 'a problem' : `${caught.length} problems`} in the gift and rewrote it`], caught };
   } catch (e) { console.warn('gift check failed:', e.message); return { show, steps: [wrote, 'Could not double-check the gift tonight'], caught: [] }; }
 }

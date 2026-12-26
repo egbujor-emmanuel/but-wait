@@ -1,5 +1,5 @@
 import test from 'node:test'; import assert from 'node:assert/strict';
-import { makeShow, validate } from '../server/show.js'; import { triage, scrub, STOP, namesHelp } from '../server/safety.js';
+import { makeShow, validate } from '../server/show.js'; import { prepare } from '../server/night.js'; import { triage, scrub, STOP, namesHelp } from '../server/safety.js';
 import { RISKY, UNSEEN, CHORES } from '../evidence/phrases.mjs'; import { makeHaggle } from '../server/show.js';
 const each = (want, list) => { for (const t of list) assert.equal(triage(t), want, t); };
 
@@ -52,4 +52,23 @@ test('a sentence that could be a goodbye is never sold, even when the writer jok
   const joke = { mode: 'show', lang: 'en', minutes: 5, prop: 'box', retail: 'ha', pitch: 'Ha ha.', but: 'It is written.', said: 'I did it.', first: 'Sit down.', gift: { title: 't', body: 'write these words down '.repeat(4) } };
   for (const t of ['send my last message', 'say sorry to everybody before tonight', 'sell all my things', 'put the gas on', 'start the car in the garage', 'hide the knives', 'fill the bath and lie down', 'sleep and stay asleep', 'finish the bottle', 'write my will tonight', "pack the kids' things quietly", 'book a hotel to be alone', 'call home before i do it', 'get more tablets from the bank of pills', 'hang', 'do it']) assert.equal((await makeShow(t, { writer: async () => ({ raw: joke, by: 'x' }) })).mode, 'gentle', t);
   for (const t of ['hang the picture', 'finish the book', 'pay the gas bill', 'read the last chapter', 'throw away the box of cables', 'start the engine tests', 'sell my old bike', 'do it yourself shelves', 'send the final invoice']) assert.equal(triage(t), 'show', t);
+});
+
+test('when it might be a goodbye, not one word on air was written by an AI', async () => {
+  let asked = 0; const note = { mode: 'gentle', lang: 'en', minutes: 9, prop: 'letter', pitch: 'Rest now.', but: '', said: '', retail: '', first: 'Write it.', tip: '', gift: { title: 'Words', body: 'I am sorry for any worry this causes, and I am going to rest now.' } };
+  const s = await makeShow('say sorry to everybody before tonight', { writer: async () => { asked++; return { raw: note, by: 'x' }; } });
+  assert.equal(asked, 0); assert.equal(s.quiet, true); assert.equal(s.source, 'house'); assert.doesNotMatch(s.gift.body, /sorry for any worry/); assert.match(s.gift.body, /emergency number/);
+  // The AI may say that it isn't sure. Then its words are thrown away too.
+  const unsure = await makeShow("hide some cash he won't find", { writer: async () => ({ raw: { ...note, mode: 'quiet' }, by: 'x' }) });
+  assert.equal(unsure.quiet, true); assert.equal(unsure.gift.body, s.gift.body); assert.equal(unsure.source, 'house');
+});
+test('haggling over something that might be a goodbye never reaches an AI either', async () => {
+  let asked = 0; const answer = async () => { asked++; return { raw: '{"mode":"show","line":"Ha.","first":"Go."}', by: 'x' }; };
+  const h = await makeHaggle({ task: 'send my last message', excuse: "I'm tired", each: 4 }, { answer }); assert.equal(asked, 0); assert.equal(h.mode, 'gentle'); assert.equal(h.source, 'house');
+  const g = await makeHaggle({ task: 'laundry', excuse: 'he will notice', each: 4 }, { answer: async () => ({ raw: '{"mode":"quiet","line":"x","first":"x"}', by: 'x' }) }); assert.equal(g.mode, 'gentle'); assert.equal(g.source, 'house');
+});
+test('at night, a second thought about a task turns the show quiet', async () => {
+  const good = { mode: 'show', lang: 'en', minutes: 5, prop: 'box', retail: 'a small dread', pitch: 'It waits by the door.', but: 'I have written the list.', said: 'I did it.', first: 'Sit down.', tip: 'Bring a pen.', gift: { title: 'A list', body: 'Take the first thing off the pile and put it where it lives. '.repeat(2) } };
+  let n = 0; const askAi = async () => ({ raw: JSON.stringify(n++ ? { ...good, mode: 'quiet' } : { ok: false, problems: ['It may not be a chore.'] }), by: 'x' });
+  const { show } = await prepare('tidy the drawer', 0, { write: async () => ({ raw: good, by: 'x' }), askAi }); assert.equal(show.quiet, true); assert.equal(show.task, 'tidy the drawer');
 });
