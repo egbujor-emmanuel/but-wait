@@ -33,7 +33,7 @@ export const warmUp = () => Promise.all(['gemini', 'groq', 'deepgram', 'box'].ma
 const rest = new Map(); // provider -> time until which we leave it alone after a refusal
 const resting = p => (rest.get(p) || 0) > Date.now();
 async function call(provider, path, init, ms, key = provider) { // key: what to leave alone after a refusal (Google counts each model separately)
-  if (resting(key)) throw new Error(`${key} is resting`);
+  if (provider !== 'gemini' && resting(key)) throw new Error(`${key} is resting`); // writers are put in order by ask() instead
   const base = await gateway(provider);
   if (!base) throw new Error(`${provider} not connected`);
   let r;
@@ -48,7 +48,7 @@ async function call(provider, path, init, ms, key = provider) { // key: what to 
 const json = { 'content-type': 'application/json' };
 
 // Two writers, each with its own free allowance. If both are out, the house reel plays.
-export const MODELS = (process.env.GEMINI_MODELS || 'gemini-3.1-flash-lite,gemini-3.5-flash-lite').split(',');
+export const MODELS = (process.env.GEMINI_MODELS || 'gemini-3.5-flash-lite,gemini-3.1-flash-lite').split(',');
 const REFUSED = new Set(['SAFETY', 'PROHIBITED_CONTENT', 'BLOCKLIST', 'SPII']);
 async function gemini(model, system, prompt, schema, ms) {
   const r = await call('gemini', `/v1beta/models/${model}:generateContent`, { method: 'POST', headers: json, body: JSON.stringify({
@@ -71,19 +71,21 @@ const HEAD_START = 2300; // a slow writer gets company: the next one starts, and
 
 export function race(writers, { check = () => {}, headStart = HEAD_START } = {}) {
   return new Promise((resolve, reject) => {
-    let next = 0, open = 0, last = new Error('no writer connected'), timer;
+    let next = 0, open = 0, timer; const failed = [];
     const start = () => {
       clearTimeout(timer);
-      if (next >= writers.length) { if (!open) reject(last); return; }
+      if (next >= writers.length) { if (!open) reject(new Error(failed.join('; ') || 'no writer connected')); return; }
       const [by, fn] = writers[next++]; open++;
       timer = setTimeout(start, headStart);
       Promise.resolve().then(fn).then(raw => { if (!raw) throw new Error(`${by} said nothing`); check(raw); clearTimeout(timer); resolve({ raw, by }); })
-        .catch(e => { last = e; open--; start(); });
+        .catch(e => { failed.push(`${by}: ${e.message}`); open--; start(); });
     };
     start();
   });
 }
-export const ask = (system, prompt, schema, { ms = 6000, check } = {}) => race(WRITERS.map(([by, fn]) => [by, () => fn(system, prompt, schema, ms)]), { check });
+// A writer that just refused or stalled goes to the back of the queue. It is still asked if the others fail, because a prewritten show is the last resort.
+const inOrder = all => [...all.filter(([by]) => !resting(by)), ...all.filter(([by]) => resting(by))];
+export const ask = (system, prompt, schema, { ms = 6000, check } = {}) => race(inOrder(WRITERS).map(([by, fn]) => [by, () => fn(system, prompt, schema, ms)]), { check });
 export const writer = (task, skips, last) => ask(SYSTEM, userPrompt(task, skips, last), SCHEMA, { check: raw => validate(raw, triage(task), task) });
 export const answer = (task, excuse, each) => ask(HAGGLE_SYSTEM, hagglePrompt(task, excuse, each), HAGGLE_SCHEMA, { ms: 5000 });
 

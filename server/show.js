@@ -43,7 +43,7 @@ const untrue = s => DID.test(flat(s)) || TOLD.test(s);
 export const honest = (but, title, lang = 'en') => untrue(but) ? script(lang).wrote(title.replace(/[.!]+$/, '')) : but;
 // Drops a sentence that isn't true or is worn out, as long as something is left to say.
 const sentences = s => s.match(/[^.!?。！？]+[.!?。！？]+["”']?\s*|[^.!?。！？]+$/g) || [s];
-export function trim(s) { const all = sentences(s), ok = all.filter(x => !untrue(x) && !WORN.test(x.trim())); return (ok.length ? ok : all.filter(x => !untrue(x))).join('').trim(); }
+export function trim(s, bad = untrue) { const all = sentences(s), ok = all.filter(x => !bad(x) && !WORN.test(x.trim())); return (ok.length ? ok : all.filter(x => !bad(x))).join('').trim(); }
 const lines = t => /\n/.test(t) ? t : t.replace(/\s+(?=(?:\d{1,2}[.)]|[-•*]|\[ ?\])\s+\S)/g, '\n'); // a list squashed onto one line gets its lines back
 const CATCH = /^[¡¿]?\s*(but wait|pero espera|mais attende[zs]|mais attends|aber warte[nt]?|ma aspetta|maar wacht)[^:!]*[:!]\s*/i;
 const ENGLISH = /\b(?:i've|i have|already|the|you|your)\b/gi;
@@ -58,10 +58,10 @@ export function validate(raw, forced, task = '') {
   let but = mode === 'gentle' ? '' : clip(o.but, 190).replace(CATCH, '');
   if (but && lang !== 'en' && (but.match(ENGLISH) || []).length > 2) but = script(lang).wrote(title); // English in a foreign show
   const s = { lang, mode, minutes, prop: PROPS.includes(o.prop) ? o.prop : 'box', retail: clip(o.retail, 60), pitch: trim(clip(o.pitch, 420)),
-    but: but && honest(but, title, lang), said: mode === 'gentle' ? '' : trim(clip(o.said, 170)),
+    but: but && honest(but, title, lang), said: mode === 'gentle' ? '' : trim(clip(o.said, 170), () => false), // the testimonial is from someone who did do it
     gift: { title, body: lines(scrub(o.gift?.body, task)).slice(0, 1800) }, first: clip(o.first, 200) };
   const need = [s.pitch, s.gift.title, s.gift.body, s.first, ...(mode === 'show' ? [s.but, s.said, s.retail] : [])];
-  if (!Number.isFinite(minutes) || need.some(x => !x) || s.gift.body.length < 40) throw new Error('incomplete show');
+  if (!Number.isFinite(minutes) || need.some(x => !x) || s.gift.body.length < 40) throw new Error(`incomplete show: ${Object.keys(s).filter(k => s[k] === '' && !(mode === 'gentle' && /but|said/.test(k))).join(', ') || 'gift or minutes'}`);
   if (mode === 'gentle' && namesHelp(need.join('\n'))) throw new Error('named a helpline');
   return s;
 }
