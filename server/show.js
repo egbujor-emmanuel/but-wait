@@ -29,7 +29,8 @@ export const SCHEMA = { type: 'object', properties: {
   gift: { type: 'object', properties: { title: { type: 'string' }, body: { type: 'string' } }, required: ['title', 'body'] }, minutes: { type: 'integer' }, prop: { type: 'string', enum: PROPS }, retail: { type: 'string' }, pitch: { type: 'string' }, but: { type: 'string' }, said: { type: 'string' }, first: { type: 'string' } },
   required: ['lang', 'mode', 'minutes', 'prop', 'retail', 'pitch', 'but', 'said', 'gift', 'first'] };
 
-export const userPrompt = (task, skips) => `Task: """${task}"""${skips ? `\nThe viewer has passed on this ${skips} time${skips > 1 ? 's' : ''}. Say so cheerfully, take a completely different angle, and make the first step even smaller.` : ''}`;
+const today = () => new Date().toLocaleDateString('en-GB', { day: 'numeric', month: 'long', year: 'numeric' });
+export const userPrompt = (task, skips) => `Today is ${today()}.\nTask: """${task}"""${skips ? `\nThe viewer has passed on this ${skips} time${skips > 1 ? 's' : ''}. Say so cheerfully, take a completely different angle, and make the first step even smaller.` : ''}`;
 
 // She may only claim to have written something. Anything else ("I've dialled the number") is swapped for the plain truth.
 const CLAIM = /\b(i(?:'|’)?ve|i have|i|already)\b[^.]*\b(dial\w*|call\w*|phon\w*|book\w*|install\w*|clear\w*|clean\w*|sort\w*|categori[sz]\w*|highlight\w*|sent|send|submit\w*|contact\w*|email\w*|paid|order\w*|check\w*|scaffold\w*|cancel\w*|schedul\w*|found|filed|set up|search\w*|read)\b/i;

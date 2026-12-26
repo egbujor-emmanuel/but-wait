@@ -19,5 +19,4 @@ cat > "$OUT/_headers" <<H
   Cache-Control: public, max-age=604800
 H
 echo "/my-channel $SPRITE/my-channel 302" > "$OUT/_redirects"
-node -e 'const [csp,sprite]=process.argv.slice(1),h=(source,o)=>({source,headers:Object.entries(o).map(([key,value])=>({key,value}))});console.log(JSON.stringify({cleanUrls:true,headers:[h("/(.*)",{"Content-Security-Policy":csp,"X-Content-Type-Options":"nosniff","Referrer-Policy":"no-referrer","Permissions-Policy":"camera=(), geolocation=(), microphone=()"}),h("/voice/(.*)",{"Cache-Control":"public, max-age=604800"})],redirects:[{source:"/my-channel",destination:sprite+"/my-channel",permanent:false}]},null,2))' "$CSP" "$SPRITE" > "$OUT/vercel.json"
 echo "built $OUT: $(find "$OUT" -type f | wc -l) files"
