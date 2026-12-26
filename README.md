@@ -69,7 +69,7 @@ The AI writes, and ordinary code decides. Safety rules run before any AI does. E
 |---|---|
 | The first writer is slow | A second writer joins after 2.3 seconds |
 | Every writer is down | A complete prewritten show that fits the task, from the house reel |
-| The voice service is down | All 98 house reel lines are recorded and ship with the page; her words are always on screen too |
+| The voice service is down | All 105 of her prewritten lines are recorded and ship with the page; her words are always on screen too |
 | The whole Sprite is down | The second address plays the show by itself, with her voice |
 
 On 26 December we ran 40 tasks through the live channel, including blunt, vague, foreign-language and unsafe ones. Two were correctly stopped and the other 38 all got a complete show: 34 written by the AI and 4 from the house reel. The median wait for a script was 1.6 seconds and the longest was 6.3.
