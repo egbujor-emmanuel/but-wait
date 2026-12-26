@@ -1,0 +1,14 @@
+{
+  "name": "but-wait",
+  "version": "1.0.0",
+  "description": "A home-shopping channel that only sells you the things you've been putting off. A personal agent on a Fly.io Sprite.",
+  "type": "module",
+  "private": true,
+  "license": "MIT",
+  "engines": { "node": ">=22" },
+  "scripts": {
+    "start": "node server/index.js",
+    "night": "node server/night.js",
+    "test": "node --test test/*.test.js"
+  }
+}

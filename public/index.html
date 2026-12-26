@@ -1,0 +1,73 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>But Wait: the shopping channel that sells you the thing you keep putting off</title>
+<meta name="description" content="Type the task you've been avoiding. Justine Time sells it back to you in three easy payments, with the first piece of work already done.">
+<meta name="theme-color" content="#2A1233">
+<meta property="og:title" content="But Wait">
+<meta property="og:description" content="The shopping channel that sells you the thing you keep putting off, with the first piece already done.">
+<meta property="og:image" content="https://but-wait-cakfq.sprites.app/og.png">
+<meta property="og:type" content="website">
+<meta name="twitter:card" content="summary_large_image">
+<link rel="icon" href="/favicon.svg" type="image/svg+xml"><link rel="icon" href="/favicon.ico" sizes="48x48"><link rel="apple-touch-icon" href="/apple-touch-icon.png"><link rel="manifest" href="/site.webmanifest">
+<link rel="preload" href="/fonts/caprasimo-latin-400-normal.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="/app.css">
+<script src="/vendor/gsap.min.js" defer></script><script src="/vendor/lenis.min.js" defer></script><script type="module" src="/app.js"></script>
+</head>
+<body data-state="idle">
+<a class="skip" href="#lineup">Skip to your line-up</a>
+<main id="top">
+<div class="broadcast">
+  <section class="panel" aria-label="Order panel">
+    <header><h1><svg viewBox="0 0 64 64" aria-hidden="true"><path d="M8 14Q8 6 16 6H48Q56 6 56 14V36Q56 44 48 44H30L16 58V44Q8 44 8 36Z" fill="#CF2A22"/><circle cx="20" cy="25" r="4.5" fill="#FFE08A"/><circle cx="32" cy="25" r="4.5" fill="#FFE08A"/><circle cx="44" cy="25" r="4.5" fill="#FFE08A"/></svg>But Wait</h1>
+      <button id="sound" class="plain" type="button" aria-pressed="true">Sound on</button></header>
+    <form id="order" autocomplete="off">
+      <label for="task">What have you been putting off?</label>
+      <input id="task" name="task" maxlength="140" required placeholder="book the dentist" enterkeyhint="go">
+      <button class="big" type="submit">Put it on air</button>
+      <p class="hint">Or sell me one of these:</p>
+      <p id="ideas" class="ideas"><button type="button">reply to that email</button> <button type="button">cancel the gym</button> <button type="button">do my taxes</button> <button type="button">fix the dripping tap</button></p>
+    </form>
+    <div id="offer" hidden>
+      <p class="item">Item <span id="item-no"></span></p>
+      <h2 id="item-name" tabindex="-1"></h2>
+      <dl id="money"><div><dt>Cost of not doing it</dt><dd><s id="retail"></s></dd></div><div><dt>Tonight only</dt><dd class="fat"><span id="price"></span></dd></div><div><dt>Easy payments</dt><dd id="pays"></dd></div></dl>
+      <div id="choose" class="stack"><button id="buy" class="big" type="button">I'll take it</button><button id="skip" class="second" type="button">Not tonight</button></div>
+      <div id="after" class="stack" hidden><p id="after-text"></p><div id="timer" hidden><p class="fat" id="clock" role="timer">2:00</p></div><button id="after-main" class="big" type="button"></button><button id="after-other" class="second" type="button"></button></div>
+      <button id="ahead" class="second" type="button">Skip to the free gift</button>
+      <button id="again" class="plain" type="button">Sell me something else</button>
+    </div>
+    <div id="stop" hidden><h2 id="stop-title" tabindex="-1"></h2><p id="stop-text"></p><a id="stop-link" class="big" rel="noreferrer"></a><button class="plain" type="button" id="stop-back">Back</button></div>
+  </section>
+  <section class="screen" aria-label="On air">
+    <div id="stage"></div>
+    <figure id="caller" hidden><figcaption>On the line: you, next Thursday</figcaption><blockquote id="caller-text"></blockquote></figure>
+    <article id="gift" hidden aria-labelledby="gift-title"><p class="tag">Your free gift</p><h2 id="gift-title"></h2><div id="gift-body" tabindex="0" role="region" aria-labelledby="gift-title"></div><p class="row"><button id="copy" type="button">Copy it</button><button id="save" type="button">Download</button><button id="send" type="button">Dare a friend</button></p></article>
+    <div id="sold" aria-hidden="true">Sold</div>
+    <p id="words" aria-hidden="true"></p><p id="live" class="sr" aria-live="polite"></p>
+  </section>
+  <div class="ticker"><p id="tick"></p><button id="hold" class="plain" type="button" aria-pressed="false">Pause</button></div>
+</div>
+<div class="below">
+  <section id="lineup" aria-labelledby="lineup-h">
+    <h2 id="lineup-h">Your line-up</h2>
+    <p id="lineup-note">Everything you've put on air tonight. This list stays in your browser and is never saved on our machine.</p>
+    <form id="add"><label for="add-task" class="sr">Add another task</label><input id="add-task" maxlength="140" required placeholder="something else you're avoiding"><button type="submit">Add</button></form>
+    <ul id="list"></ul>
+    <p id="empty">Nothing here yet. Put one thing on air and it will turn up on this list.</p>
+    <button id="night" class="big" type="button" hidden>Run the night shift now</button>
+    <ol id="steps" aria-live="polite"></ol>
+  </section>
+  <section id="shift" aria-labelledby="shift-h">
+    <h2 id="shift-h">While you sleep</h2>
+    <p>Justine lives on a small computer called a Sprite. At two every morning it wakes up, picks the task its owner has dodged the hardest, does the first piece of the work, checks it, records the show and goes back to sleep.</p>
+    <p>These are her real nights on the owner's channel. The task names stay private.</p>
+    <table><thead><tr><th scope="col">Night</th><th scope="col">What she did</th><th scope="col">Took</th></tr></thead><tbody id="nights"></tbody></table>
+  </section>
+</div>
+</main>
+<div id="signin" hidden><form><h2>Owner's channel</h2><label for="key">Your channel key</label><input id="key" type="password" required autocomplete="current-password"><button class="big" type="submit">Open the channel</button><p id="signin-msg" role="alert"></p></form></div>
+</body>
+</html>

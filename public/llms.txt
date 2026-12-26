@@ -1,0 +1,14 @@
+# But Wait
+
+> A home-shopping channel whose only product is the task you have been putting off. A personal agent on a Fly.io Sprite keeps its owner's list, works on one task every night, and sells it back with the first piece of work already done.
+
+## Try it
+
+- [The channel](/): type any task. No sign-up. The show starts in a few seconds and ends with a finished draft, script or plan.
+- [Is it working?](/api/health): which writer and voice are connected right now
+- [The agent's nights](/api/log): every night shift, with why it picked the task and what it did. Task names are private.
+
+## API
+
+- `POST /api/pitch` with `{"task":"book the dentist","skips":0}` returns one complete show.
+- `POST /api/night` with `{"tasks":[{"text":"do my taxes","skips":2,"days":9}]}` runs the night shift on your own list. Nothing is stored.
