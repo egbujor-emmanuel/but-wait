@@ -157,7 +157,8 @@ function reopen() {
   reset(); hide('order'); show('offer'); $('item-no').textContent = String(Math.max(1, list.findIndex(t => t.id === b.id) + 1)).padStart(3, '0'); $('item-name').textContent = b.show.task; now = { ...b, voices: voicesFor(b.show) };
   if (b.show.mode === 'gentle') stage.lights(.42); else stage.product('gift'); fill(b.show); words(b.show.pitch); [...$('words').children].forEach(x => x.classList.add('on')); finale(b.show); return true;
 }
-addEventListener('popstate', () => { if (document.body.dataset.state !== 'idle') idle(); });
+const inLink = () => !OWNER && /^#tonight=([\w-]{22})$/.exec(location.hash)?.[1];
+addEventListener('popstate', () => { const key = inLink(); if (key) { openTonight(key); return; } if (document.body.dataset.state !== 'idle') idle(); });
 
 function stopScreen(s) { toTop(); reset(); forget(); state('stop', 'gentle'); stage.lights(.7); words(''); hide('order'); $('stop-title').textContent = s.title; $('stop-text').textContent = s.pitch; const a = $('stop-link'); a.hidden = !s.link; if (s.link) { a.href = s.link.href; a.textContent = s.link.label; } show('stop'); $('stop-title').focus({ preventScroll: true }); keep(list.filter(t => t.text !== s.task)); }
 
@@ -216,7 +217,7 @@ function tonightScreen(key, g) {
   const step = t => { const li = document.createElement('li'); li.textContent = t; return li; }, main = $('tn-main');
   $('tn-title').textContent = g.show ? soft ? 'It is ready when you are' : 'She worked on it' : 'She has it'; words(''); show('tn-main', 'tn-forget', 'tn-link'); $('tn-cal').hidden = Boolean(g.show);
   $('tn-text').textContent = g.show ? `“${g.task}”. ${g.how === 'woken' ? 'You woke her' : 'She got up'} at ${clockTime(g.made)}${g.skips ? `, and this is a new angle: you passed on it ${g.skips === 1 ? 'once' : plural(g.skips, 'time')}` : ''}.`
-    : `“${g.task}” is on her Sprite. She gets up at ${clockTime(nextShift())} your time and works on it while this page is closed. Come back with this link. It is the only way in, and she forgets the task after seven days.`;
+    : `“${g.task}” is on her Sprite. She gets up at ${clockTime(nextShift())} your time and works on it while this page is closed${g.skips ? ', from a different angle this time' : ''}. Come back with this link. It is the only way in, and she forgets the task after seven days.`;
   $('tn-steps').replaceChildren(...(g.show ? [...g.steps, ...g.caught.map(c => `What she caught: ${c}`)].map(step) : []));
   main.textContent = g.show ? soft ? 'Open it' : 'Watch it' : 'Wake her now'; main.onclick = () => { unlock(); clicked = true; if (g.show) air(g.task, id, g.show); else openTonight(key, 'wake'); };
   $('tn-cal').onclick = e => { saveEvent({ title: `But Wait: ${g.task}`, text: `She worked on it overnight. Open it here:\n${privateLink(key)}`, minutes: 15 }); flash(e.target, 'Tomorrow at nine'); };
@@ -306,8 +307,7 @@ $('save').onclick = e => { saveEvent({ title: now.show.task, text: gift(), minut
 
 /* ---- start ---- */
 knock(); drawList(); nights(); lastNight(); 
-const invited = /^#tonight=([\w-]{22})$/.exec(location.hash)?.[1]; if (invited && !OWNER) openTonight(invited); else if (OWNER || location.hash || !reopen()) { const h = location.hash; idle(); if (h.startsWith('#sell=')) history.replaceState(null, '', h); } if (!invited && !OWNER) morning();
-addEventListener('hashchange', () => { const k = /^#tonight=([\w-]{22})$/.exec(location.hash)?.[1]; if (k) openTonight(k); });
+const invited = inLink(); if (invited) openTonight(invited); else if (OWNER || location.hash || !reopen()) { const h = location.hash; idle(); if (h.startsWith('#sell=')) history.replaceState(null, '', h); } if (!invited && !OWNER) morning();
  import('/house/show.js').catch(() => {}); import('/house/choose.js').catch(() => {});
 if (location.hash.startsWith('#sell=')) { try { $('task').value = decodeURIComponent(location.hash.slice(6)).slice(0, 300); words(LINES.dare[0]); [...$('words').children].forEach(s => s.classList.add('on')); } catch { /* damaged link: an empty form is fine */ } }
 if (!still) { const lenis = new window.Lenis({ autoRaf: false, prevent: n => n.closest?.('#gift-body,.panel') }); gsap.ticker.add(t => lenis.raf(t * 1000)); gsap.ticker.lagSmoothing(0); }

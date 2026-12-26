@@ -15,6 +15,7 @@ html{background:var(--ink);-webkit-text-size-adjust:100%}
 body{font:400 17px/1.5 Barlow,system-ui,sans-serif;color:var(--ink);overflow-x:hidden}
 button,input{font:inherit;color:inherit}
 button{cursor:pointer;touch-action:manipulation}
+[tabindex="-1"]:focus{outline:none}
 :focus-visible{outline:3px solid var(--ink);outline-offset:3px}
 .sr{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
 .skip{position:absolute;left:8px;top:-60px;background:var(--butter);padding:10px 16px;z-index:9}.skip:focus{top:8px}
@@ -90,7 +91,7 @@ body[data-mode=gentle] .big{background:var(--teal)}body[data-mode=gentle] .ticke
 #stage{position:relative;height:min(74vw,46vh);inset:auto}#words{position:static;height:auto;min-height:118px;padding:12px 18px;font-size:20px}
 #gift,#caller{position:relative;right:auto;top:auto;width:auto;max-height:none;margin:26px 16px 18px}#gift-body{max-height:none}
 #sold{top:min(52vw,32vh);left:50%}
-body[data-state=idle] #words{min-height:0;padding:0 18px 12px}
+body[data-state=idle] #words,body[data-state=tonight] #words{min-height:0;padding:0 18px 12px}
 #hear{position:static;transform:none;align-self:center;margin:14px 16px 16px;font-size:23px}#sound-help{position:static;max-width:none;margin:0 16px 14px;order:3}
 .below{grid-template-columns:1fr;padding:44px 20px 64px}
 #choose{position:fixed;left:0;right:0;bottom:0;z-index:4;flex-direction:row;background:var(--form);border-top:4px solid var(--ink);padding:12px 16px max(14px,env(safe-area-inset-bottom))}#choose button{flex:1 1 auto;width:auto;padding:8px 10px;white-space:nowrap}#choose .second{min-height:54px;box-shadow:0 5px 0 var(--ink)}}
