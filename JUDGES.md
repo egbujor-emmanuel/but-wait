@@ -1,6 +1,6 @@
 # Five minutes with But Wait
 
-Everything here works on [the live channel](https://but-wait-cakfq.sprites.app) with no account. [The second address](https://butwait-tv.netlify.app) plays the same show and keeps working when the Sprite is asleep or gone.
+Everything here works on [the live channel](https://but-wait-cakfq.sprites.app) with no account.
 
 | Time | Do this | Look for |
 |---|---|---|

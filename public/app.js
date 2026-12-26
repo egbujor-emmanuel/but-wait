@@ -33,10 +33,9 @@ const quietly = text => {
   [...$('words').children].forEach(x => x.classList.add('on'));
 };
 /* ---- where she is: this page asks her Sprite, and carries on alone if it doesn't answer ---- */
-const API = document.querySelector('meta[name=sprite]')?.content || '';
 let up = null; // null: not known yet
 const knock = () =>
-  fetch(`${API}/api/health`, { signal: AbortSignal.timeout(8000) })
+  fetch('/api/health', { signal: AbortSignal.timeout(8000) })
     .then(r => r.ok && r.json())
     .then(j => {
       up = Boolean(j?.ok);
@@ -59,7 +58,7 @@ const recorded = (text, voice, after) =>
 const line = (kind, n = 0) => recorded(LINES[kind][n], voiceFor('line'));
 const plural = (n, w) => `${n} ${w}${n === 1 ? '' : 's'}`;
 const post = async (path, data, ms = 11000) => {
-  const r = await fetch(API + path, {
+  const r = await fetch(path, {
     method: 'POST',
     headers: { 'content-type': 'application/json' },
     body: JSON.stringify(data),
@@ -337,7 +336,7 @@ function voicesFor(s, files = null) {
           : null
         : s.source === 'house'
           ? recorded(text[p], v, after)
-          : fetchVoice(`${API}/api/voice?id=${encodeURIComponent(s.id)}&part=${p}`, after);
+          : fetchVoice(`/api/voice?id=${encodeURIComponent(s.id)}&part=${p}`, after);
     first ||= voices[p];
   }
   return voices;
@@ -543,7 +542,7 @@ async function haggle(excuse) {
         ? recorded(h.line, voiceFor('line'))
         : !voiceFor('line', s.lang)
           ? null
-          : fetchVoice(`${API}/api/voice?id=${encodeURIComponent(h.id)}&part=haggle`);
+          : fetchVoice(`/api/voice?id=${encodeURIComponent(h.id)}&part=haggle`);
   now = {
     ...v,
     show: cheaper,
@@ -551,8 +550,7 @@ async function haggle(excuse) {
     first: h.first,
     voices: {
       ...v.voices,
-      first:
-        h.source === 'house' || !v.voices.first ? v.voices.first : fetchVoice(`${API}/api/voice?id=${encodeURIComponent(h.id)}&part=first`),
+      first: h.source === 'house' || !v.voices.first ? v.voices.first : fetchVoice(`/api/voice?id=${encodeURIComponent(h.id)}&part=first`),
     },
   };
   if (soft) {
@@ -594,7 +592,7 @@ async function callIn(button, note, done) {
     const sound = await listen(button);
     button.textContent = 'One moment';
     if (!sound) throw new Error('nothing');
-    const r = await fetch(`${API}/api/call`, {
+    const r = await fetch('/api/call', {
         method: 'POST',
         headers: { 'content-type': sound.type },
         body: sound,
@@ -1132,9 +1130,7 @@ async function lastNight() {
       if (!r.ok) throw new Error('none');
       return r.json();
     });
-  const { episode: e } = await get(`${API}/api/episode`)
-    .catch(() => get('/episode.json'))
-    .catch(() => ({}));
+  const { episode: e } = await get('/api/episode').catch(() => ({}));
   if (!e) return;
   $('ep-task').textContent = `“${e.task}”`;
   $('ep-when').textContent = new Date(e.at).toLocaleDateString(undefined, { weekday: 'long', day: 'numeric', month: 'long' });
@@ -1170,10 +1166,7 @@ async function nights() {
       return r.json();
     });
   try {
-    const j = await get(`${API}/api/log`).catch(() => get('/nights.json')); // a saved copy ships with the page
-    if (j.saved)
-      $('nights-note').textContent =
-        `Her Sprite isn't answering right now, so this is the copy saved on ${new Date(j.saved).toLocaleDateString(undefined, { day: 'numeric', month: 'long' })}.`;
+    const j = await get('/api/log');
     if (!j.nights.length) {
       tb.replaceChildren(row(['Tonight', 'Her first shift starts at two in the morning.', '']));
       return;

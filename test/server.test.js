@@ -163,14 +163,12 @@ test('every line of the house reel has a recording that ships with the page', as
   );
   assert.equal((await fetch(`${base}/voice/${want[0]}`)).headers.get('content-type'), 'audio/mpeg');
 });
-test('the backup address may call the visitor half of the API, never the owner half', async () => {
-  const pre = p => fetch(base + p, { method: 'OPTIONS', headers: { origin: 'https://elsewhere.example' } });
-  const ok = await pre('/api/pitch');
-  assert.equal(ok.status, 204);
-  assert.equal(ok.headers.get('access-control-allow-origin'), 'https://butwait-tv.netlify.app');
-  assert.equal(ok.headers.get('access-control-allow-credentials'), null);
-  for (const p of ['/api/owner', '/api/owner/sign-in', '/api/owner/add'])
-    assert.equal((await pre(p)).headers.get('access-control-allow-origin'), null);
+test('no other website may call the API', async () => {
+  for (const p of ['/api/pitch', '/api/tonight', '/api/owner']) {
+    const r = await fetch(base + p, { method: 'OPTIONS', headers: { origin: 'https://elsewhere.example' } });
+    assert.equal(r.headers.get('access-control-allow-origin'), null);
+    assert.notEqual(r.status, 204);
+  }
 });
 
 test('two programs saving the list at once lose nothing', async () => {

@@ -155,24 +155,6 @@ async function lastNight() {
   return { at: e.at, task: e.task, show: e.show, caught: e.caught || [], steps: e.steps || [], voices };
 }
 
-// The visitor's half of the API can be called from the backup address. It uses no cookies; the owner's half stays same-site.
-const OPEN = new Set([
-  '/api/health',
-  '/api/pitch',
-  '/api/haggle',
-  '/api/call',
-  '/api/night',
-  '/api/voice',
-  '/api/log',
-  '/api/episode',
-  '/api/sound',
-  '/api/tonight',
-  '/api/tonight/look',
-  '/api/tonight/wake',
-  '/api/tonight/skip',
-  '/api/tonight/forget',
-]);
-const BACKUP = process.env.BACKUP_ORIGIN || 'https://butwait-tv.netlify.app';
 // One task left with her overnight. The key comes in the body, never in an address, so it can't end up in a log.
 const KEY = /^[\w-]{22}$/;
 const place = g => ({
@@ -219,13 +201,6 @@ async function tonight(req, res, act) {
 async function api(req, res, url) {
   const p = url.pathname,
     m = req.method;
-  if (OPEN.has(p)) res.setHeader('access-control-allow-origin', BACKUP);
-  if (m === 'OPTIONS' && OPEN.has(p))
-    return send(res, 204, null, {
-      'access-control-allow-methods': 'GET, POST',
-      'access-control-allow-headers': 'content-type',
-      'access-control-max-age': '86400',
-    });
   if (p === '/api/health') return send(res, 200, { ok: true, ...(await status()) });
   if (p === '/api/pitch' && m === 'POST') {
     const b = await body(req);

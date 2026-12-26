@@ -2,7 +2,7 @@
 
 **A home-shopping channel whose only product is the thing you've been putting off.** Type it in, and Justine Time sells it back to you in three easy payments, with the first piece of the work already done. Too expensive? Haggle.
 
-[Watch the channel](https://but-wait-cakfq.sprites.app) or [the second address](https://butwait-tv.netlify.app)
+[Watch the channel](https://but-wait-cakfq.sprites.app)
 
 ![Justine Time on the set of But Wait](public/og.png)
 
@@ -86,7 +86,7 @@ With no AI to read a sentence, a list of dangerous words is never long enough. S
 | Every writer is busy | They are asked again until eleven seconds are up. Then you get a complete prewritten show from the house reel, or a plain start if she doesn't know the task |
 | Every writer is busy at night | She keeps trying for longer. If nobody answers, the task stays on the list for tomorrow, and the log says so |
 | The voice service is down | Her 168 prewritten lines are recorded and ship with the page, and everything she says is also on screen |
-| The whole Sprite is down | The second address plays the show by itself, with her voice |
+| The Sprite stops answering while the page is open | The page carries on by itself with a prewritten show |
 
 On 26 December we ran the same 40 tasks through the live writers twice, one every five seconds, including blunt, vague, foreign-language and unsafe ones. In the evening two were stopped and the other 38 all got a complete show: the AI wrote 36, and two were deliberately the calm plan. The median wait for a script was 1.6 seconds and the longest was 8.5. In the afternoon Google was overloaded for part of the run, and four of 39 came from the shelf, three of them the calm plan. After that we made her ask busy writers again. Every answer is in [the evening run](evidence/forty-tasks-2026-12-26-evening.json) and [the afternoon run](evidence/forty-tasks-2026-12-26-afternoon.json).
 
@@ -133,6 +133,5 @@ Your private channel is at `/my-channel`, and its key is in `/home/sprite/data/o
 | `server/connectors.js` | Every call through the Sprite's gateway |
 | `server/lines.js`, `server/voice.js` | What she says out loud, and in which voice |
 | `public/stage.js` | Justine and the set, drawn in SVG |
-| `scripts/backup.sh` | Builds the second address |
 
 Built during Hack-mas 2026. MIT licence.
