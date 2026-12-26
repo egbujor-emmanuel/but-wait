@@ -106,7 +106,7 @@ const owner = async (act, data = {}) => {
 const inTray = box => {
   if (!box?.on) return;
   $('lineup-note').textContent =
-    `${OWNER_NOTE} Put a photo of a letter in the "But Wait" folder in your Box, and the answer is next to it in the morning.` +
+    `${OWNER_NOTE} Put a photo of a letter in the "But Wait" folder in your Box, and the answer is in the Finished folder there by morning.` +
     (box.aside.length
       ? ` I couldn't help with ${box.aside.join(', ')}. Please look at ${box.aside.length === 1 ? 'that one' : 'those'} yourself.`
       : '');

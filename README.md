@@ -57,7 +57,7 @@ A chat window can write a sales pitch. It can't keep your list, notice you've sa
 | **Automation** | Wakes the Sprite at two, runs the night shift and lets it sleep again |
 | **Service** | Serves the channel at the Sprite's public address |
 | **Disk** | Keeps the owner's list, the tasks left overnight, the prepared shows, the recordings and the log |
-| **Box connector** (optional) | The owner's in-tray. Photograph a letter into the **But Wait** folder in Box, and at two she reads it, puts it on the list, does the work and files the answer next to it as a Word document, with the parts only you know marked in yellow. She opens that one folder, and never deletes, replaces or shares anything |
+| **Box connector** (optional) | The owner's in-tray. Photograph a letter into the **But Wait** folder in Box, and at two she reads it, puts it on the list, does the work and files the answer in the folder's **Finished** shelf as a Word document, with the parts only you know marked in yellow. She opens that one folder, and never deletes, replaces or shares anything |
 
 The app never holds a Gemini or Deepgram key. Those calls go through the Sprite's connector gateway.
 

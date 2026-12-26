@@ -1,5 +1,5 @@
 // The owner's in-tray. A letter photographed into the "But Wait" folder in Box is on her desk that night, and by morning the
-// answer is next to it as a Word file. She opens that one folder and no other, and she never deletes or shares anything.
+// answer is in its "Finished" folder as a Word file. She opens that one folder and no other, and she never deletes or shares anything.
 import { extname, basename } from 'node:path';
 import { WORD } from './word.js';
 export const FOLDER = 'But Wait',
