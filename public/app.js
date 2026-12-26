@@ -68,7 +68,9 @@ async function air(task, id, ready = null) {
   state('hold'); hide('order'); show('offer', 'ahead'); hide('choose', 'money', 'ahead');
   $('item-no').textContent = String(Math.max(1, list.findIndex(t => t.id === id) + 1)).padStart(3, '0'); $('item-name').textContent = task;
   const n = Math.floor(Math.random() * HOLD.length), asked = ready ? Promise.resolve(ready) : getShow(task, skips);
-  const talk = ready ? Promise.resolve() : say(HOLD[n], line('hold', n), alive, { patience: 2500 });
+  let here = false; asked.then(() => { here = true; });
+  const stall = async () => { for (let i = n; i < n + HOLD.length && alive(); i++) { await say(HOLD[i % 3], line('hold', i % 3), alive, { patience: 2500 }); for (let ms = 0; ms < 1500 && !here; ms += 100) await wait(100); if (here) return; } }; // no dead air on a slow night
+  const talk = ready ? Promise.resolve() : stall();
   const s = await asked; if (!alive()) return;
   if (s.mode === 'stop') { stopScreen(s); return; }
   const v = voicesFor(s); now = { id, show: s, voices: v };

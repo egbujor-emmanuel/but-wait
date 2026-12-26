@@ -26,7 +26,7 @@ async function player(data, phone) {
     if (buf) {
       const src = ctx.createBufferSource(); src.buffer = buf;
       if (phone) { const f = ctx.createBiquadFilter(); f.type = 'bandpass'; f.frequency.value = 1500; f.Q.value = 1.1; const g = ctx.createGain(); g.gain.value = 1.7; src.connect(f).connect(g).connect(analyser); } else src.connect(analyser);
-      return { secs: buf.duration, graph: true, start: () => src.start(), stop: () => src.stop() };
+      return { secs: buf.duration, graph: true, start: () => src.start(), stop: () => { try { src.stop(); } catch { /* skipped before it began */ } } };
     }
   }
   const el = new Audio(URL.createObjectURL(new Blob([data], { type: 'audio/mpeg' })));
