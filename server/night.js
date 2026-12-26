@@ -10,7 +10,7 @@ import { openTask } from './open.js';
 import * as guests from './guests.js';
 const DAY = 86_400_000, SHELF = 3, STALE = 2 * DAY - DAY / 12; // at most three shows waiting; two nights on the shelf is a no
 
-const CHECK = `You check a free gift before it goes on air: a draft, script or checklist meant to save someone time on their task. List problems only if they are real: an invented fact, name, number, price, link or law; something useless, obvious or off-task; missing brackets around an unknown. Each problem is one short plain sentence. JSON: {"ok":true|false,"problems":["..."]}`;
+const CHECK = `You check a free gift before it goes on air: a draft, script or checklist meant to save someone time on their task. List problems only if they are real: an invented fact, name, number, price, link or law; a detail of the viewer's own situation that the task does not mention; something useless, obvious or off-task; missing brackets around an unknown. Each problem is one short plain sentence. JSON: {"ok":true|false,"problems":["..."]}`;
 const CHECK_SCHEMA = { type: 'object', properties: { ok: { type: 'boolean' }, problems: { type: 'array', items: { type: 'string' } } }, required: ['ok', 'problems'] };
 const parse = raw => JSON.parse(raw.slice(raw.indexOf('{'), raw.lastIndexOf('}') + 1));
 
