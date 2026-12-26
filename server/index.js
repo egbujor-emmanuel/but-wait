@@ -19,10 +19,11 @@ const HEAD = { 'x-content-type-options': 'nosniff', 'referrer-policy': 'no-refer
 const onAir = new Map();
 function air(show, id = randomUUID()) { onAir.set(id, { lang: show.lang, lines: parts(show) }); if (onAir.size > 300) onAir.delete(onAir.keys().next().value); return { id, ...show }; }
 
-const hits = new Map(); let today = { day: '', shows: 0, voice: 0 };
-const LIMIT = { perMinute: 12, shows: Number(process.env.MAX_SHOWS || 400), voice: Number(process.env.MAX_VOICE || 1200) };
+const hits = new Map(); let today = { day: '', shows: 0, voice: 0, sound: 0 };
+const LIMIT = { perMinute: 12, shows: Number(process.env.MAX_SHOWS || 400), voice: Number(process.env.MAX_VOICE || 1200), sound: 5000 };
+const OUTCOMES = ['player', 'graph', 'blocked', 'nofile', 'muted'], DEVICES = ['iphone', 'android', 'windows', 'mac', 'other'];
 function allow(req, kind) { // over the limit nobody is turned away: they get the house reel and the browser voice
-  const day = new Date().toISOString().slice(0, 10); if (today.day !== day) today = { day, shows: 0, voice: 0 };
+  const day = new Date().toISOString().slice(0, 10); if (today.day !== day) today = { day, shows: 0, voice: 0, sound: 0 };
   if (today[kind] >= LIMIT[kind]) return false;
   const ip = String(req.headers['fly-client-ip'] || req.headers['x-forwarded-for'] || req.socket.remoteAddress).split(',')[0] + kind, now = Date.now();
   const max = kind === 'voice' ? LIMIT.perMinute * 5 : LIMIT.perMinute, recent = (hits.get(ip) || []).filter(t => now - t < 60_000);
@@ -35,7 +36,7 @@ async function body(req) { let s = ''; for await (const c of req) { s += c; if (
 const cookie = req => /(?:^|;\s*)owner=([^;]+)/.exec(req.headers.cookie || '')?.[1];
 
 // The visitor's half of the API can be called from the backup address. It uses no cookies; the owner's half stays same-site.
-const OPEN = new Set(['/api/health', '/api/pitch', '/api/night', '/api/voice', '/api/log']);
+const OPEN = new Set(['/api/health', '/api/pitch', '/api/night', '/api/voice', '/api/log', '/api/sound']);
 async function api(req, res, url) {
   const p = url.pathname, m = req.method;
   if (OPEN.has(p)) res.setHeader('access-control-allow-origin', '*');
@@ -56,6 +57,9 @@ async function api(req, res, url) {
     if (!voice || !allow(req, 'voice')) return send(res, 204, null);
     const t0 = Date.now(), note = r => console.log(`voice ${line || part} ${r} ${Date.now() - t0}ms`);
     try { const buf = await audio(text, { keep: Boolean(line), voice }); note('ok'); return send(res, 200, buf, { 'content-type': 'audio/mpeg', 'cache-control': 'private, max-age=3600' }); } catch (e) { note(e.message); return send(res, 204, null); }
+  }
+  if (p === '/api/sound' && m === 'POST') { // did her voice play, and on what kind of device: nothing else is noted
+    const b = await body(req); if (OUTCOMES.includes(b.outcome) && DEVICES.includes(b.device) && allow(req, 'sound')) console.log(`sound ${b.outcome} ${b.device}`); return send(res, 200, { ok: true });
   }
   if (p === '/api/log') { const s = await store.read(); return send(res, 200, { nights: s.log.slice(-30).reverse(), waiting: s.tasks.filter(t => t.status === 'waiting').length, sold: s.tasks.filter(t => t.status !== 'waiting').length }); }
   if (p === '/api/owner/sign-in' && m === 'POST') { const { key } = await body(req); if (!(await store.isOwner(key))) return send(res, 401, { error: "That key doesn't open this channel." }); return send(res, 200, { ok: true }, { 'set-cookie': `owner=${encodeURIComponent(key)}; Path=/; HttpOnly; Secure; SameSite=Strict; Max-Age=2592000` }); }

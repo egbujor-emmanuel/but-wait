@@ -1,6 +1,6 @@
 import { makeStage } from './stage.js';
 import { LINES, parts, voiceFor, recording } from '/house/lines.js';
-import { unlock, isMuted, setMuted, stop as hush, fetchVoice, sayLine, ding } from './audio.js';
+import { unlock, isMuted, setMuted, stop as hush, fetchVoice, sayLine, ding, onOutcome } from './audio.js';
 const $ = id => document.getElementById(id), gsap = window.gsap;
 const still = matchMedia('(prefers-reduced-motion: reduce)').matches, OWNER = location.pathname === '/my-channel';
 const stage = makeStage($('stage'), { still });
@@ -49,9 +49,18 @@ async function say(text, voice, alive, opts = {}) {
   if (alive()) { $('voice-note').textContent = "Her voice didn't load for that line, so you got the words. The show carries on."; $('voice-note').hidden = heard; }
 }
 function state(s, mode = '') { document.body.dataset.state = s; document.body.dataset.mode = mode; }
-function reset() { run++; hush(); hide('voice-note'); clearInterval(clock); hide('caller', 'gift', 'offer', 'stop', 'after', 'timer'); gsap.set('#sold', { visibility: 'hidden' }); stage.product(null); stage.price(null); stage.gesture(false); stage.frenzy(false); stage.lights(0); stage.mouth(0); return run; }
-const HELLO = OWNER ? "This is your private channel. Tell me something you've really been putting off, and I'll work on it tonight." : "Good evening! I sell one thing on this channel, and it's the thing you've been putting off.";
-function idle(line) { reset(); state('idle'); now = null; show('order'); stage.product('box'); words(line || HELLO); [...$('words').children].forEach(s => s.classList.add('on')); }
+function reset() { run++; hush(); hide('voice-note', 'sound-help', 'hear'); clearInterval(clock); hide('caller', 'gift', 'offer', 'stop', 'after', 'timer'); gsap.set('#sold', { visibility: 'hidden' }); stage.product(null); stage.price(null); stage.gesture(false); stage.frenzy(false); stage.lights(0); stage.mouth(0); return run; }
+const GREETING = OWNER ? 'private' : 'hello', greeting = line(GREETING);
+let clicked = false; // browsers keep a page silent until the first click, so she waits for one and says so
+function idle(kind = GREETING, aloud = kind !== GREETING) {
+  const me = reset(); state('idle'); now = null; show('order'); stage.product('box'); $('hear').hidden = clicked || isMuted(); hide('sound-help');
+  if (aloud && clicked) { say(LINES[kind][0], line(kind), () => me === run); return; }
+  words(LINES[kind][0]); [...$('words').children].forEach(s => s.classList.add('on'));
+}
+async function greet() {
+  unlock(); clicked = true; hide('hear'); if (document.body.dataset.state !== 'idle') return;
+  hush(); const me = ++run; await say(LINES[GREETING][0], greeting, () => me === run); if (me === run) show('sound-help');
+}
 const toTop = () => scrollTo({ top: 0, behavior: 'instant' });
 
 async function getShow(task, skips) {
@@ -95,7 +104,7 @@ function stopScreen(s) { reset(); state('stop', 'gentle'); stage.lights(.7); wor
 
 /* ---- after the offer ---- */
 function after(text, main, onMain, other, onOther) { hide('choose', 'ahead'); $('after-text').textContent = text; $('after-main').textContent = main; $('after-main').onclick = onMain; $('after-other').textContent = other; $('after-other').onclick = onOther; show('after'); $('after-main').focus({ preventScroll: true }); }
-const finished = () => { const { id } = now; OWNER ? owner('done', { id }) : patch(id, () => ({ status: 'done' })); clearInterval(clock); idle('Payment received in full! Enjoy it. Now, what else have you been hiding from me?'); };
+const finished = () => { const { id, show: s } = now; OWNER ? owner('done', { id }) : patch(id, () => ({ status: 'done' })); clearInterval(clock); s.mode === 'gentle' ? idle() : idle('paid'); };
 function buy() {
   const { id, show: s, voices } = now, gentle = s.mode === 'gentle', me = ++run; hush();
   OWNER ? owner('buy', { id }) : patch(id, () => ({ status: 'bought' })); state('sold', gentle ? 'gentle' : '');
@@ -107,7 +116,7 @@ function buy() {
 const phone = () => matchMedia('(max-width:820px),(max-aspect-ratio:1/1)').matches;
 function startClock() { let left = 120; const draw = () => { $('clock').textContent = `${Math.floor(left / 60)}:${String(left % 60).padStart(2, '0')}`; }; draw(); show('timer'); const end = Date.now() + 120000; clearInterval(clock);
   clock = setInterval(() => { left = Math.max(0, Math.round((end - Date.now()) / 1000)); draw(); if (!left) { clearInterval(clock); ding('sold'); $('after-text').textContent = "That's your first payment, paid. Stopping is allowed. Carrying on is also allowed."; } }, 250);
-  $('after-main').textContent = 'I did it'; $('after-main').onclick = finished; $('after-other').textContent = 'Stop the clock'; $('after-other').onclick = () => idle('No refunds on minutes already spent. They looked good on you.'); }
+  $('after-main').textContent = 'I did it'; $('after-main').onclick = finished; $('after-other').textContent = 'Stop the clock'; $('after-other').onclick = () => idle('refund'); }
 function pass() {
   const { id, show: s } = now, me = reset(); state('later'); show('offer'); hide('money'); stage.product(s.prop || 'box');
   const task = s.task; if (OWNER) owner('skip', { id }); else patch(id, t => ({ skips: t.skips + 1, status: 'waiting' }));
@@ -152,15 +161,18 @@ document.fonts.ready.then(startTicker); if (still) $('hold').hidden = true;
 $('hold').onclick = e => { const p = !crawl.paused(); crawl.paused(p); e.target.textContent = p ? 'Play' : 'Pause'; e.target.setAttribute('aria-pressed', p); };
 
 /* ---- buttons ---- */
-async function order(text) { const t = text.replace(/\s+/g, ' ').trim(); if (!t) { $('task').focus(); return; } unlock(); $('task').value = '';
-  if (OWNER) { await owner('add', { text: t }); idle("It's on the list. I'll have a show ready by morning, or press the night shift button and I'll start now."); return; }
+async function order(text) { const t = text.replace(/\s+/g, ' ').trim(); if (!t) { $('task').focus(); return; } unlock(); clicked = true; $('task').value = '';
+  if (OWNER) { await owner('add', { text: t }); idle('listed'); return; }
   air(t, remember(t)); }
 $('order').onsubmit = e => { e.preventDefault(); order($('task').value); };
 $('ideas').onclick = e => { if (e.target.tagName === 'BUTTON') order(e.target.textContent); };
 $('add').onsubmit = e => { e.preventDefault(); const t = $('add-task').value.trim(); if (!t) return; $('add-task').value = ''; OWNER ? owner('add', { text: t }) : remember(t); };
 $('buy').onclick = buy; $('skip').onclick = pass; $('ahead').onclick = ahead; $('again').onclick = () => { idle(); $('task').focus(); }; $('stop-back').onclick = () => idle(); $('night').onclick = night;
 const paintSound = () => { $('sound').textContent = isMuted() ? 'Turn sound on' : 'Mute'; $('sound').className = isMuted() ? 'off' : ''; }; paintSound();
-$('sound').onclick = () => { unlock(); setMuted(!isMuted()); paintSound(); if (!isMuted() && document.body.dataset.state === 'idle') { const me = run; say(HOLD[1], line('hold', 1), () => me === run); } }; // hearing her at once proves it works
+$('sound').onclick = () => { unlock(); setMuted(!isMuted()); paintSound(); if (isMuted()) hide('hear', 'sound-help'); else greet(); }; // hearing her at once proves it works
+$('hear').onclick = greet; $('stage').addEventListener('click', () => { if (!clicked && !isMuted()) greet(); });
+const told = new Set(), device = /iPhone|iPad/.test(navigator.userAgent) ? 'iphone' : /Android/.test(navigator.userAgent) ? 'android' : /Windows/.test(navigator.userAgent) ? 'windows' : /Mac/.test(navigator.userAgent) ? 'mac' : 'other';
+onOutcome(outcome => { if (told.has(outcome)) return; told.add(outcome); post('/api/sound', { outcome, device }).catch(() => {}); }); // only whether sound played, never what was said
 const flash = (b, t) => { const o = b.dataset.label ||= b.textContent; b.textContent = t; setTimeout(() => { b.textContent = o; }, 1800); };
 const copy = async (b, text) => { try { await navigator.clipboard.writeText(text); flash(b, 'Copied'); } catch { flash(b, 'Select and copy it'); } };
 $('copy').onclick = e => copy(e.target, `${$('gift-title').textContent}\n\n${$('gift-body').textContent}`);
@@ -169,10 +181,10 @@ $('save').onclick = () => { const a = document.createElement('a'); a.href = URL.
 
 /* ---- start ---- */
 knock(); drawList(); idle(); nights(); import('/house/show.js').catch(() => {}); import('/house/choose.js').catch(() => {});
-if (location.hash.startsWith('#sell=')) { try { $('task').value = decodeURIComponent(location.hash.slice(6)).slice(0, 140); words('A friend sent you this one. Press the big red button when you feel brave.'); [...$('words').children].forEach(s => s.classList.add('on')); } catch { /* damaged link: an empty form is fine */ } }
+if (location.hash.startsWith('#sell=')) { try { $('task').value = decodeURIComponent(location.hash.slice(6)).slice(0, 140); words(LINES.dare[0]); [...$('words').children].forEach(s => s.classList.add('on')); } catch { /* damaged link: an empty form is fine */ } }
 if (!still) { const lenis = new window.Lenis({ autoRaf: false, prevent: n => n.closest?.('#gift-body,.panel') }); gsap.ticker.add(t => lenis.raf(t * 1000)); gsap.ticker.lagSmoothing(0); }
 if (OWNER) { $('lineup-note').textContent = "This list lives on your Sprite. Justine works on one item every night at two."; document.querySelector('#order .hint').textContent = "Three real things is a good start: a form, a message you owe someone, a job around the house. I do one a night, and the show is waiting here in the morning."; $('ideas').hidden = true; $('empty').textContent = 'Nothing here yet. Type your first one at the top.'; document.querySelector('#order .big').textContent = 'Put it on the list';
-  const open = () => owner().then(j => { hide('signin'); const t = j.tasks.find(x => x.show && x.status === 'waiting'); if (t) { idle('I worked last night. Your show is ready.'); hide('order'); show('offer', 'after'); hide('money', 'choose', 'ahead'); $('item-no').textContent = '001'; $('item-name').textContent = t.text; after('Prepared while you were asleep.', 'Watch my show', () => { unlock(); air(t.text, t.id, t.show); }, 'Not now', () => idle()); } });
+  const open = () => owner().then(j => { hide('signin'); const t = j.tasks.find(x => x.show && x.status === 'waiting'); if (t) { idle('ready'); hide('order'); show('offer', 'after'); hide('money', 'choose', 'ahead'); $('item-no').textContent = '001'; $('item-name').textContent = t.text; after('Prepared while you were asleep.', 'Watch my show', () => { unlock(); air(t.text, t.id, t.show); }, 'Not now', () => idle()); } });
   const given = location.hash.startsWith('#key=') && location.hash.slice(5); if (given) history.replaceState(null, '', location.pathname);
   (given ? post('/api/owner/sign-in', { key: given }) : Promise.resolve()).then(open).catch(e => { if (e.status === 401) show('signin'); });
   document.querySelector('#signin form').onsubmit = e => { e.preventDefault(); post('/api/owner/sign-in', { key: $('key').value }).then(open).catch(x => { $('signin-msg').textContent = x.message; }); }; }

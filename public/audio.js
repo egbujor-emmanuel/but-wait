@@ -1,61 +1,76 @@
-// Sound is a bonus. Every line has its words on screen, and a line with no recording still runs for its reading time.
-let ctx = null, analyser = null, current = null, muted = localStorage.getItem('butwait.muted') === '1';
+// Every line has its words on screen, and a line with no recording still runs for its reading time.
+// She plays through one ordinary media player: a phone's silent switch does not mute that, unlike the audio graph.
+let ctx = null, el = null, current = null, muted = false, tell = () => {};
 const wait = ms => new Promise(r => setTimeout(r, ms));
 const within = (p, ms) => Promise.race([p, wait(ms).then(() => null)]).catch(() => null);
+const RATE = 44100, LOUD = .15, STEP = .04;
+export const onOutcome = fn => { tell = fn; };
 
 export function unlock() { // must be called from a click or key press
-  try { ctx ||= new (window.AudioContext || window.webkitAudioContext)(); ctx.resume?.(); if (!analyser) { analyser = ctx.createAnalyser(); analyser.fftSize = 512; const loud = ctx.createGain(), even = ctx.createDynamicsCompressor(); loud.gain.value = 2.2; analyser.connect(loud).connect(even).connect(ctx.destination); } } catch { ctx = null; }
+  try { if (navigator.audioSession) navigator.audioSession.type = 'playback'; } catch { /* older phones */ }
+  try { ctx ||= new (window.AudioContext || window.webkitAudioContext)(); ctx.resume?.()?.catch?.(() => {}); } catch { ctx = null; }
+  if (!el) { el = new Audio(); el.src = URL.createObjectURL(wav(new Float32Array(2205), RATE)); el.play().catch(() => {}); } // a moment of silence, so the browser lets her speak later
 }
 export const isMuted = () => muted;
-export function setMuted(m) { muted = m; localStorage.setItem('butwait.muted', m ? '1' : '0'); if (m) stop(); }
+export function setMuted(m) { muted = m; if (m) stop(); }
 export function stop() { try { current?.stop(); } catch { /* already ended */ } current = null; }
 
 // A recording is asked for early and kept. If it failed, it is asked for once more when its line comes up.
 export function fetchVoice(url) {
-  const get = () => Promise.resolve(url).then(u => fetch(u, { signal: AbortSignal.timeout(20000) }).then(r => r.status === 200 ? r.arrayBuffer() : null)).catch(() => null);
+  const get = () => Promise.resolve(url).then(u => fetch(u, { signal: AbortSignal.timeout(20000) })).then(r => r.status === 200 ? r.arrayBuffer() : null).catch(() => null);
   let p = get(), again = false;
   return { take: async () => { const buf = await p; if (buf || again) return buf; again = true; p = get(); return p; } };
 }
 export const readingTime = text => Math.max(1.9, text.split(/\s+/).length * .3 + .7);
 
-// Two ways to make sound: through the audio graph (which also moves her mouth), or a plain player if the browser keeps the graph asleep.
+function wav(samples, rate) {
+  const v = new DataView(new ArrayBuffer(44 + samples.length * 2)), text = (at, s) => [...s].forEach((c, i) => v.setUint8(at + i, c.charCodeAt(0)));
+  text(0, 'RIFF'); v.setUint32(4, 36 + samples.length * 2, true); text(8, 'WAVEfmt '); v.setUint32(16, 16, true); v.setUint16(20, 1, true); v.setUint16(22, 1, true);
+  v.setUint32(24, rate, true); v.setUint32(28, rate * 2, true); v.setUint16(32, 2, true); v.setUint16(34, 16, true); text(36, 'data'); v.setUint32(40, samples.length * 2, true);
+  for (let i = 0; i < samples.length; i++) v.setInt16(44 + i * 2, samples[i] * 32767, true);
+  return new Blob([v.buffer], { type: 'audio/wav' });
+}
+const rms = d => { let s = 0; for (const x of d) s += x * x; return Math.sqrt(s / (d.length || 1)); };
+// Brings a recording up to a steady, loud level, adds the phone line for the caller, and notes how open her mouth is.
+async function polish(data, phone) {
+  const Offline = window.OfflineAudioContext || window.webkitOfflineAudioContext;
+  let buf = await new Offline(1, 1, RATE).decodeAudioData(data.slice(0));
+  if (phone) { const o = new Offline(1, buf.length, RATE), s = o.createBufferSource(), f = o.createBiquadFilter(); s.buffer = buf; f.type = 'bandpass'; f.frequency.value = 1500; f.Q.value = 1.1; s.connect(f).connect(o.destination); s.start(); buf = await o.startRendering(); }
+  const d = buf.getChannelData(0), gain = Math.min(8, LOUD / (rms(d) || 1)), out = Float32Array.from(d, x => Math.tanh(x * gain)), n = Math.round(RATE * STEP);
+  return { blob: wav(out, RATE), out, secs: buf.duration, mouth: Array.from({ length: Math.ceil(out.length / n) }, (_, i) => Math.min(1, rms(out.subarray(i * n, i * n + n)) / (LOUD * 1.6))) };
+}
 async function player(data, phone) {
-  if (ctx && ctx.state !== 'running') await within(ctx.resume(), 600);
-  if (ctx?.state === 'running') {
-    const buf = await ctx.decodeAudioData(data.slice(0)).catch(() => null);
-    if (buf) {
-      const src = ctx.createBufferSource(); src.buffer = buf;
-      if (phone) { const f = ctx.createBiquadFilter(); f.type = 'bandpass'; f.frequency.value = 1500; f.Q.value = 1.1; const g = ctx.createGain(); g.gain.value = 1.7; src.connect(f).connect(g).connect(analyser); } else src.connect(analyser);
-      return { secs: buf.duration, graph: true, start: () => src.start(), stop: () => { try { src.stop(); } catch { /* skipped before it began */ } } };
-    }
-  }
-  const el = new Audio(URL.createObjectURL(new Blob([data], { type: 'audio/mpeg' })));
-  const ok = await within(new Promise((yes, no) => { el.onloadedmetadata = () => yes(true); el.onerror = no; }), 1500);
-  if (!ok) return null;
-  const played = await within(el.play().then(() => true), 1000); if (!played) return null;
-  return { secs: el.duration, graph: false, start: () => {}, stop: () => el.pause() };
+  const p = await polish(data, phone).catch(() => null), url = URL.createObjectURL(p?.blob || new Blob([data], { type: 'audio/mpeg' }));
+  el ||= new Audio(); stop(); el.src = url; el.volume = 1; el.muted = false;
+  const mine = () => el.src === url, played = await within(el.play().then(() => true), 2500);
+  if (played) return { by: 'player', secs: p?.secs || (Number.isFinite(el.duration) ? el.duration : 0), mouth: p?.mouth, at: () => mine() ? el.currentTime : Infinity, stop: () => { if (mine()) el.pause(); URL.revokeObjectURL(url); } };
+  if (!p || !ctx) return null;
+  if (ctx.state !== 'running') await within(ctx.resume(), 600);
+  if (ctx.state !== 'running') return null;
+  const b = ctx.createBuffer(1, p.out.length, RATE); b.copyToChannel(p.out, 0); const s = ctx.createBufferSource(); s.buffer = b; s.connect(ctx.destination); s.start(); const t0 = ctx.currentTime;
+  return { by: 'graph', secs: p.secs, mouth: p.mouth, at: () => ctx.currentTime - t0, stop: () => s.stop() };
 }
 
 // Plays one line. onProgress gets 0..1, onMouth gets 0..1. Resolves with whether it was heard.
 export async function sayLine(text, voice, { onProgress, onMouth, alive, phone = false, patience = 6000 }) {
-  const data = muted || !voice ? null : await within(voice.take(), patience);
+  const quiet = muted, data = quiet || !voice ? null : await within(voice.take(), patience);
   if (!alive()) return true;
-  const src = data && !muted ? await within(player(data, phone), 3000) : null;
+  let src = data && !muted ? await within(player(data, phone), 5000) : null;
   if (!alive()) { src?.stop(); return true; }
-  const secs = src?.secs || readingTime(text);
-  if (src) { stop(); current = src; src.start(); }
-  const wave = new Uint8Array(analyser?.fftSize || 512), t0 = performance.now();
+  const secs = src?.secs || readingTime(text), t0 = performance.now(); let heard = Boolean(src); current = src;
   await new Promise(done => {
-    const tick = () => {
-      const t = (performance.now() - t0) / 1000, k = Math.min(1, t / secs);
+    const id = setInterval(() => {
+      const t = (performance.now() - t0) / 1000;
+      if (src && t > 1.5 && src.at() < .05) { src.stop(); src = null; heard = false; } // the player says yes but nothing moves
+      const at = src ? Math.max(src.at(), t - 3) : t, k = Math.min(1, at / secs);
       onProgress(k);
-      if (src?.graph && !muted) { analyser.getByteTimeDomainData(wave); let sum = 0; for (const v of wave) sum += (v - 128) ** 2; onMouth(Math.sqrt(sum / wave.length) / 22); }
-      else onMouth(k < .97 ? Math.abs(Math.sin(t * 11) * Math.sin(t * 4.3 + 1)) * .8 : 0);
-      if (k >= 1 || !alive()) { clearInterval(id); if (!alive()) stop(); onMouth(0); done(); }
-    };
-    const id = setInterval(tick, 40);
+      onMouth(k >= .98 ? 0 : src?.mouth && !muted ? src.mouth[Math.floor(at / STEP)] || 0 : Math.abs(Math.sin(t * 11) * Math.sin(t * 4.3 + 1)) * .8);
+      if (k < 1 && alive()) return;
+      clearInterval(id); if (current === src) { stop(); } onMouth(0); done();
+    }, 40);
   });
-  return Boolean(src) || muted || !voice;
+  tell(quiet ? 'muted' : heard ? src?.by || 'player' : data ? 'blocked' : 'nofile');
+  return heard || quiet || muted || !voice;
 }
 export function ding(kind = 'bell') {
   if (muted || !ctx || ctx.state !== 'running') return;

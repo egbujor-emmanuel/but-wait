@@ -5,6 +5,13 @@ const CALLER = { en: 'aura-2-orion-en' };
 export const voiceFor = (part, lang = 'en') => (part === 'said' ? CALLER : HOST)[lang] || null;
 
 export const LINES = {
+  hello: ["Good evening! I sell one thing on this channel, and it's the thing you've been putting off."],
+  dare: ['A friend sent you this one. Press the big red button when you feel brave.'],
+  paid: ['Payment received in full! Enjoy it. Now, what else have you been hiding from me?'],
+  refund: ['No refunds on minutes already spent. They looked good on you.'],
+  private: ["This is your private channel. Tell me something you've really been putting off, and I'll work on it tonight."],
+  listed: ["It's on the list. I'll have a show ready by morning, or press the night shift button and I'll start now."],
+  ready: ['I worked last night. Your show is ready.'],
   hold: ["Hold the line, caller. I'm fetching it from the back.", "Ooh, that's a good one. Don't touch that dial.", "Somebody get the good pedestal. We have a caller."],
   sold: ['Sold! To the person who has been avoiding it.'],
   later: ["Not tonight? That's fine. I know where you live. In a caring way."]
