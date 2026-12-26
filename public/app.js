@@ -38,10 +38,11 @@ const show = (...ids) => ids.forEach(i => { $(i).hidden = false; }), hide = (...
 function words(text, box = $('words')) { if (box !== $('words')) $('words').replaceChildren(); box.replaceChildren(...text.split(/\s+/).flatMap(w => { const s = document.createElement('span'); s.textContent = w; return [s, ' ']; })); $('live').textContent = text; }
 async function say(text, voice, alive, opts = {}) {
   const box = opts.phone ? $('caller-text') : $('words'); words(text, box); const spans = [...box.children]; if (still) spans.forEach(s => s.classList.add('on'));
-  await sayLine(text, voice, { alive, onMouth: opts.phone ? () => {} : stage.mouth, onProgress: k => { const n = Math.ceil(k * 1.06 * spans.length); for (let i = 0; i < n && i < spans.length; i++) spans[i].classList.add('on'); }, ...opts });
+  const heard = await sayLine(text, voice, { alive, onMouth: opts.phone ? () => {} : stage.mouth, onProgress: k => { const n = Math.ceil(k * 1.06 * spans.length); for (let i = 0; i < n && i < spans.length; i++) spans[i].classList.add('on'); }, ...opts });
+  if (alive()) { $('voice-note').textContent = "Her voice didn't load for that line, so you got the words. The show carries on."; $('voice-note').hidden = heard; }
 }
 function state(s, mode = '') { document.body.dataset.state = s; document.body.dataset.mode = mode; }
-function reset() { run++; hush(); clearInterval(clock); hide('caller', 'gift', 'offer', 'stop', 'after', 'timer'); gsap.set('#sold', { visibility: 'hidden' }); stage.product(null); stage.price(null); stage.gesture(false); stage.frenzy(false); stage.lights(0); stage.mouth(0); return run; }
+function reset() { run++; hush(); hide('voice-note'); clearInterval(clock); hide('caller', 'gift', 'offer', 'stop', 'after', 'timer'); gsap.set('#sold', { visibility: 'hidden' }); stage.product(null); stage.price(null); stage.gesture(false); stage.frenzy(false); stage.lights(0); stage.mouth(0); return run; }
 const HELLO = OWNER ? "This is your private channel. Tell me something you've really been putting off, and I'll work on it tonight." : "Good evening! I sell one thing on this channel, and it's the thing you've been putting off.";
 function idle(line) { reset(); state('idle'); now = null; show('order'); stage.product('box'); words(line || HELLO); [...$('words').children].forEach(s => s.classList.add('on')); }
 const toTop = () => scrollTo({ top: 0, behavior: 'instant' });
@@ -55,10 +56,10 @@ async function air(task, id, ready = null) {
   state('hold'); hide('order'); show('offer', 'ahead'); hide('choose', 'money', 'ahead');
   $('item-no').textContent = String(Math.max(1, list.findIndex(t => t.id === id) + 1)).padStart(3, '0'); $('item-name').textContent = task;
   const n = Math.floor(Math.random() * HOLD.length), asked = ready ? Promise.resolve(ready) : getShow(task, skips);
-  const talk = ready ? Promise.resolve() : say(HOLD[n], fetchVoice(`/api/voice?line=hold&n=${n}`), alive, { patience: 900 });
+  const talk = ready ? Promise.resolve() : say(HOLD[n], fetchVoice(`/api/voice?line=hold&n=${n}`), alive, { patience: 2500 });
   const s = await asked; if (!alive()) return;
   if (s.mode === 'stop') { stopScreen(s); return; }
-  const part = p => s.id ? fetchVoice(`/api/voice?id=${encodeURIComponent(s.id)}&part=${p}`) : Promise.resolve(null);
+  const part = p => s.id ? fetchVoice(`/api/voice?id=${encodeURIComponent(s.id)}&part=${p}`) : null;
   now = { id, show: s }; const v = Object.fromEntries((s.mode === 'gentle' ? ['pitch', 'first'] : ['pitch', 'price', 'said', 'gift', 'first']).map(p => [p, part(p)])); now.voices = v;
   await talk; if (!alive()) return;
   state('pitch', s.mode); fill(s);
@@ -135,8 +136,8 @@ $('order').onsubmit = e => { e.preventDefault(); order($('task').value); };
 $('ideas').onclick = e => { if (e.target.tagName === 'BUTTON') order(e.target.textContent); };
 $('add').onsubmit = e => { e.preventDefault(); const t = $('add-task').value.trim(); if (!t) return; $('add-task').value = ''; OWNER ? owner('add', { text: t }) : remember(t); };
 $('buy').onclick = buy; $('skip').onclick = pass; $('ahead').onclick = ahead; $('again').onclick = () => { idle(); $('task').focus(); }; $('stop-back').onclick = () => idle(); $('night').onclick = night;
-const paintSound = () => { $('sound').textContent = isMuted() ? 'Sound off' : 'Sound on'; $('sound').setAttribute('aria-pressed', !isMuted()); }; paintSound();
-$('sound').onclick = () => { unlock(); setMuted(!isMuted()); paintSound(); };
+const paintSound = () => { $('sound').textContent = isMuted() ? 'Turn sound on' : 'Mute'; $('sound').className = isMuted() ? 'off' : ''; }; paintSound();
+$('sound').onclick = () => { unlock(); setMuted(!isMuted()); paintSound(); if (!isMuted() && document.body.dataset.state === 'idle') { const me = run; say(HOLD[1], fetchVoice('/api/voice?line=hold&n=1'), () => me === run); } }; // hearing her at once proves it works
 const flash = (b, t) => { const o = b.dataset.label ||= b.textContent; b.textContent = t; setTimeout(() => { b.textContent = o; }, 1800); };
 const copy = async (b, text) => { try { await navigator.clipboard.writeText(text); flash(b, 'Copied'); } catch { flash(b, 'Select and copy it'); } };
 $('copy').onclick = e => copy(e.target, `${$('gift-title').textContent}\n\n${$('gift-body').textContent}`);

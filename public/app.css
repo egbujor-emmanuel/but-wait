@@ -26,6 +26,7 @@ button{cursor:pointer;touch-action:manipulation}
 .panel header{display:flex;align-items:center;justify-content:space-between}
 h1{font:400 clamp(25px,2.05vw,30px)/1 var(--fat);white-space:nowrap;display:flex;align-items:center;gap:8px}h1 svg{width:38px}
 h2{font:400 26px/1.15 var(--fat);text-wrap:balance;overflow-wrap:anywhere}
+#sound{min-height:44px;padding:4px 12px;border:3px solid var(--ink);border-radius:4px;background:#fff;font:700 18px/1 var(--cg);white-space:nowrap}#sound.off{background:var(--butter)}
 #order label{display:block;font:400 30px/1.12 var(--fat);margin-bottom:16px;text-wrap:balance}
 input{width:100%;height:50px;padding:0 14px;border:3px solid var(--ink);border-radius:4px;background:#fff}
 input::placeholder{color:#75637C}
@@ -55,6 +56,7 @@ s{text-decoration-thickness:2px;text-decoration-color:var(--tomato)}
 .row{display:flex;flex-wrap:wrap;gap:8px;margin-top:14px}.row button{font-size:18px;padding:6px 12px}
 #caller{position:absolute;right:3%;top:9%;width:min(430px,46%);background:var(--teal);color:#fff;border:4px solid var(--ink);border-radius:4px;padding:16px 20px}
 #caller figcaption{font:700 20px/1.2 var(--cg);color:var(--butter)}#caller span{opacity:.0;transition:opacity .12s}#caller .on{opacity:1}#caller blockquote{font:400 24px/1.25 var(--fat);margin-top:6px}
+#voice-note{position:absolute;left:12px;top:12px;background:var(--butter);border:3px solid var(--ink);border-radius:4px;padding:6px 12px;font:700 18px/1.2 var(--cg);max-width:80%}
 #sold{position:absolute;left:33%;top:66%;translate:-50% -50%;font:400 clamp(70px,10vw,150px)/1 var(--fat);color:var(--tomato);border:.09em solid;border-radius:.12em;padding:.04em .22em .1em;background:rgb(255 246 224/.93);visibility:hidden}
 .ticker{grid-area:ticker;background:var(--ink);color:var(--butter);display:flex;align-items:center;overflow:hidden;position:relative}
 #tick{position:absolute;left:0;white-space:pre;font:500 20px/1 var(--cg);will-change:transform}#hold{margin-left:auto;position:relative;background:var(--ink);padding:0 18px;color:#fff;align-self:stretch}

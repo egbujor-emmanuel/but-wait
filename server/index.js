@@ -48,7 +48,8 @@ async function api(req, res, url) {
     const text = line ? Object.hasOwn(LINES, line) && LINES[line][url.searchParams.get('n') | 0] : seg && Object.hasOwn(seg.lines, part) && seg.lines[part], voice = voiceFor(line ? 'line' : part, seg?.lang);
     if (!text) return send(res, 404, { error: 'That line is off air.' });
     if (!voice || !allow(req, 'voice')) return send(res, 204, null);
-    try { return send(res, 200, await audio(text, { keep: Boolean(line), voice }), { 'content-type': 'audio/mpeg', 'cache-control': 'private, max-age=3600' }); } catch { return send(res, 204, null); }
+    const t0 = Date.now(), note = r => console.log(`voice ${line || part} ${r} ${Date.now() - t0}ms`);
+    try { const buf = await audio(text, { keep: Boolean(line), voice }); note('ok'); return send(res, 200, buf, { 'content-type': 'audio/mpeg', 'cache-control': 'private, max-age=3600' }); } catch (e) { note(e.message); return send(res, 204, null); }
   }
   if (p === '/api/log') { const s = await store.read(); return send(res, 200, { nights: s.log.slice(-30).reverse(), waiting: s.tasks.filter(t => t.status === 'waiting').length, sold: s.tasks.filter(t => t.status !== 'waiting').length }); }
   if (p === '/api/owner/sign-in' && m === 'POST') { const { key } = await body(req); if (!(await store.isOwner(key))) return send(res, 401, { error: "That key doesn't open this channel." }); return send(res, 200, { ok: true }, { 'set-cookie': `owner=${encodeURIComponent(key)}; Path=/; HttpOnly; Secure; SameSite=Strict; Max-Age=2592000` }); }
