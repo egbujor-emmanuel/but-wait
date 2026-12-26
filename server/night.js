@@ -4,7 +4,7 @@ import * as store from './store.js';
 import { makeShow, validate, userPrompt, SYSTEM, SCHEMA } from './show.js';
 import { writer, ask, saveToBox } from './connectors.js';
 import { audio, parts, voiceFor, LINES } from './voice.js';
-const DAY = 86_400_000;
+const DAY = 86_400_000, SHELF = 3, STALE = 2 * DAY - DAY / 12; // at most three shows waiting; two nights unwatched is a no
 
 // Which task to work on is decided by rules a person can read, not by the AI.
 export function choose(tasks, now = Date.now()) {
@@ -39,13 +39,13 @@ export async function prepare(task, skips, { write = writer, askAi = ask } = {})
   return { show, steps };
 }
 
-export async function nightShift({ force = false } = {}) {
+export async function nightShift({ force = false, now = Date.now() } = {}) {
   const started = Date.now();
-  const state = await store.read();
-  const ready = state.tasks.find(t => t.status === 'waiting' && t.show);
-  const pick = ready && !force ? null : choose(state.tasks);
+  const state = await store.expire(now, STALE);
+  const ready = state.tasks.filter(t => t.status === 'waiting' && t.show).length;
+  const pick = ready >= SHELF && !force ? null : choose(state.tasks, now);
   for (const l of Object.values(LINES).flat()) await audio(l, { keep: true }).catch(() => {});
-  if (!pick) { const e = { at: started, result: ready ? 'a show was already waiting' : 'nothing on the list', steps: [], ms: Date.now() - started }; await store.log(e); return e; }
+  if (!pick) { const e = { at: started, result: ready ? `${ready} ${ready === 1 ? 'show' : 'shows'} already waiting` : 'nothing on the list', steps: [], ms: Date.now() - started }; await store.log(e); return e; }
   const { show, steps } = await prepare(pick.task.text, pick.task.skips);
   let recorded = 0;
   for (const [name, text] of Object.entries(parts(show))) { const voice = voiceFor(name, show.lang); if (!voice) continue; try { await audio(text, { keep: true, voice }); recorded++; } catch { break; } }

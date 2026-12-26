@@ -11,7 +11,7 @@ test('the owner list is locked without the key', async () => { for (const p of [
 test('owner: add, night shift, skip, new angle, buy', async () => {
   const key = await store.ownerKey(); const r = await post('/api/owner/sign-in', { key }); assert.equal(r.status, 200); assert.match(r.headers.get('set-cookie'), /HttpOnly; Secure; SameSite=Strict/); const h = { cookie: `owner=${encodeURIComponent(key)}` };
   await post('/api/owner/add', { text: 'sort the garage' }, h); let e = await nightShift(); assert.equal(e.result, 'show ready'); let s = await (await fetch(base + '/api/owner', { headers: h })).json(); const t = s.tasks[0], first = t.show.pitch; assert.ok(first);
-  assert.equal((await nightShift()).result, 'a show was already waiting'); await post('/api/owner/skip', { id: t.id }, h); e = await nightShift(); assert.match(e.why, /passed on 1 time/); s = await (await fetch(base + '/api/owner', { headers: h })).json(); assert.notEqual(s.tasks[0].show.pitch, first);
+  assert.equal((await nightShift()).result, '1 show already waiting'); await post('/api/owner/skip', { id: t.id }, h); e = await nightShift(); assert.match(e.why, /passed on 1 time/); s = await (await fetch(base + '/api/owner', { headers: h })).json(); assert.notEqual(s.tasks[0].show.pitch, first);
   await post('/api/owner/buy', { id: t.id }, h); assert.equal((await nightShift()).result, 'nothing on the list'); const pub = JSON.stringify(await (await fetch(base + '/api/log')).json()); assert.ok(!pub.includes('garage'), 'the public log must not name tasks'); });
 test('the night shift picks the most avoided task', () => { const n = 1e12, d = 864e5; const p = choose([{ id: 1, added: n - 3 * d, skips: 0, status: 'waiting' }, { id: 2, added: n - d, skips: 3, status: 'waiting' }, { id: 3, added: n - 99 * d, skips: 9, status: 'bought' }], n); assert.equal(p.task.id, 2); });
 test('a bad gift is caught and rewritten; a broken checker does not stop the show', async () => {
@@ -19,3 +19,10 @@ test('a bad gift is caught and rewritten; a broken checker does not stop the sho
   let n = 0; const askAi = async () => ({ raw: n++ ? JSON.stringify(mk('Call [name] at [shop] and ask what it costs. '.repeat(2))) : '{"ok":false,"problems":["invented a name"]}', by: 'gemini' }); const a = await prepare('x', 0, { write, askAi }); assert.match(a.show.gift.body, /\[name\]/); const b = await prepare('x', 0, { write, askAi: async () => { throw new Error('down'); } }); assert.match(b.show.gift.body, /Bob/); });
 test('a recorded line still plays when the voice service is down', async () => { await audio('hello there', { keep: true, say: async () => Buffer.alloc(900, 1) }); assert.equal((await audio('hello there', { say: async () => { throw new Error('down'); } })).length, 900); });
 test('two saves at once both survive', async () => { await Promise.all([store.add('one'), store.add('two')]); const t = (await store.read()).tasks.map(x => x.text); assert.ok(t.includes('one') && t.includes('two')); });
+test('shows pile up to three, and one left unwatched for two nights gets a new pitch', async () => {
+  for (const t of (await store.read()).tasks) await store.remove(t.id);
+  for (const t of ['post the parcel', 'mend the fence', 'call the bank', 'bake the cake']) await store.add(t);
+  for (let i = 0; i < 3; i++) assert.equal((await nightShift()).result, 'show ready');
+  assert.equal((await nightShift()).result, '3 shows already waiting');
+  const later = await nightShift({ now: Date.now() + 2 * 864e5 }); assert.equal(later.result, 'show ready'); assert.match(later.why, /passed on 1 time/);
+});

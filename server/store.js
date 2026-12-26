@@ -20,7 +20,9 @@ export const buy = id => change(id, t => ({ ...t, status: 'bought', bought: Date
 export const done = id => change(id, t => ({ ...t, status: 'done', finished: Date.now() }));
 export const skip = id => change(id, t => ({ ...t, status: 'waiting', skips: t.skips + 1, skipped: Date.now(), show: null }));
 export const remove = id => update(s => ({ ...s, tasks: s.tasks.filter(t => t.id !== id) }));
-export const setShow = (id, show) => change(id, t => ({ ...t, show, status: 'waiting' }));
+export const setShow = (id, show) => change(id, t => ({ ...t, show, made: Date.now(), status: 'waiting' }));
+// A show nobody watched counts as a no, so the task goes back to be sold differently.
+export const expire = (now, maxAge) => update(s => ({ ...s, tasks: s.tasks.map(t => t.status === 'waiting' && t.show && now - (t.made || now) >= maxAge ? { ...t, skips: t.skips + 1, skipped: now, show: null } : t) }));
 export const log = entry => update(s => ({ ...s, log: [...s.log, entry].slice(-200) }));
 
 export async function ownerKey() {
