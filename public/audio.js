@@ -4,7 +4,7 @@ const wait = ms => new Promise(r => setTimeout(r, ms));
 const within = (p, ms) => Promise.race([p, wait(ms).then(() => null)]).catch(() => null);
 
 export function unlock() { // must be called from a click or key press
-  try { ctx ||= new (window.AudioContext || window.webkitAudioContext)(); ctx.resume?.(); if (!analyser) { analyser = ctx.createAnalyser(); analyser.fftSize = 512; analyser.connect(ctx.destination); } } catch { ctx = null; }
+  try { ctx ||= new (window.AudioContext || window.webkitAudioContext)(); ctx.resume?.(); if (!analyser) { analyser = ctx.createAnalyser(); analyser.fftSize = 512; const loud = ctx.createGain(), even = ctx.createDynamicsCompressor(); loud.gain.value = 2.2; analyser.connect(loud).connect(even).connect(ctx.destination); } } catch { ctx = null; }
 }
 export const isMuted = () => muted;
 export function setMuted(m) { muted = m; localStorage.setItem('butwait.muted', m ? '1' : '0'); if (m) stop(); }
