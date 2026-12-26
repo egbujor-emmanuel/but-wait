@@ -6,19 +6,25 @@ const run = promisify(execFile);
 const TTL = 60_000;
 const cache = new Map();
 
+async function lookUp(provider) {
+  let url = null;
+  try {
+    const { stdout } = await run('sprite-env', ['connectors', 'find', provider], { timeout: 8000 });
+    const j = JSON.parse(stdout);
+    if (j.match === 'connected' && j.connector?.provider === provider) url = j.connector.gateway_base_url;
+  } catch { url = cache.get(provider)?.url ?? null; } // not on a Sprite, or the lookup is down: keep what we knew
+  cache.set(provider, { url, at: Date.now() });
+  return url;
+}
+const looking = new Map();
 export async function gateway(provider) {
   if (process.env.BUTWAIT_OFF?.split(',').includes(provider)) return null; // used by the outage tests
   const hit = cache.get(provider);
   if (hit && Date.now() - hit.at < TTL) return hit.url;
-  let url = null;
-  try {
-    const { stdout } = await run('sprite-env', ['connectors', 'find', provider], { timeout: 4000 });
-    const j = JSON.parse(stdout);
-    if (j.match === 'connected' && j.connector?.provider === provider) url = j.connector.gateway_base_url;
-  } catch { /* not on a Sprite, or the gateway is down: the caller falls back */ }
-  cache.set(provider, { url, at: Date.now() });
-  return url;
+  if (!looking.has(provider)) looking.set(provider, lookUp(provider).finally(() => looking.delete(provider)));
+  return hit ? hit.url : looking.get(provider); // a viewer never waits for a refresh
 }
+export const warmUp = () => Promise.all(['gemini', 'cerebras', 'deepgram', 'box'].map(gateway));
 
 const rest = new Map(); // provider -> time until which we leave it alone after a refusal
 const resting = p => (rest.get(p) || 0) > Date.now();

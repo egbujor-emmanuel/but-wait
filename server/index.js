@@ -3,7 +3,7 @@ import { readFile, stat } from 'node:fs/promises';
 import { join, extname, normalize } from 'node:path';
 import { randomUUID } from 'node:crypto';
 import { makeShow, cleanTask } from './show.js';
-import { writer, status } from './connectors.js';
+import { writer, status, warmUp } from './connectors.js';
 import { audio, parts, voiceFor, LINES } from './voice.js';
 import * as store from './store.js';
 import { nightShift, choose, prepare } from './night.js';
@@ -76,4 +76,4 @@ export const server = http.createServer(async (req, res) => {
   try { const url = new URL(req.url, 'http://x'); await (url.pathname.startsWith('/api/') ? api : files)(req, res, url); }
   catch (e) { if (!e.code || typeof e.code !== 'number') console.error(e); if (!res.headersSent) send(res, typeof e.code === 'number' ? e.code : 500, { error: 'Something fell off the set. Try again.' }); }
 });
-if (process.argv[1] === import.meta.filename) server.listen(Number(process.env.PORT || 8080), '0.0.0.0', () => console.log('on air'));
+if (process.argv[1] === import.meta.filename) server.listen(Number(process.env.PORT || 8080), '0.0.0.0', () => { console.log('on air'); warmUp(); });
