@@ -41,6 +41,7 @@
       <button id="ahead" class="second" type="button">Skip to the free gift</button>
       <button id="again" class="plain" type="button">Sell me something else</button>
     </div>
+    <div id="tonight" class="stack" hidden><h2 id="tn-title" tabindex="-1"></h2><p id="tn-text" role="status"></p><ol id="tn-steps"></ol><button id="tn-main" class="big" type="button"></button><button id="tn-cal" class="second" type="button">Put the morning in my calendar</button><button id="tn-link" class="second" type="button">Copy my private link</button><button id="tn-forget" class="plain" type="button">Forget it</button><button id="tn-back" class="plain" type="button">Back to the channel</button></div>
     <div id="stop" hidden><h2 id="stop-title" tabindex="-1"></h2><p id="stop-text"></p><a id="stop-link" class="big" rel="noreferrer"></a><button class="plain" type="button" id="stop-back">Back</button></div>
   </section>
   <section class="screen" aria-label="On air">
@@ -55,7 +56,7 @@
 <div class="below">
   <section id="lineup" aria-labelledby="lineup-h">
     <h2 id="lineup-h">Your line-up</h2>
-    <p id="lineup-note">Everything you've put on air tonight. This list stays in your browser and is never saved on our machine. To make a show, your task is sent to Google Gemini for the words and Deepgram for the voice.</p>
+    <p id="lineup-note">Everything you've put on air tonight. This list stays in your browser. Nothing on it is saved on our machine unless you leave one with her overnight, and then only that one, for seven days or until you take it back. To make a show, your task is sent to Google Gemini for the words and Deepgram for the voice.</p>
     <form id="add"><label for="add-task" class="sr">Add another task</label><input id="add-task" maxlength="300" required placeholder="something else you're avoiding"><button type="submit">Add</button></form>
     <ul id="list"></ul>
     <p id="empty">Nothing here yet. Put one thing on air and it will turn up on this list.</p>
@@ -64,9 +65,9 @@
   </section>
   <section id="shift" aria-labelledby="shift-h">
     <h2 id="shift-h">While you sleep</h2>
-    <p>Justine lives on a small computer called a Sprite. At two every morning it wakes up, picks the task its owner has dodged the hardest, does the first piece of the work, checks it, records the show and goes back to sleep. Then she makes one more, for everybody.</p>
+    <p>Justine lives on a small computer called a Sprite. At two every morning it wakes up, picks the task its owner has dodged the hardest, does the first piece of the work, checks it, records the show and goes back to sleep. Then she makes one for everybody, and works on whatever visitors left with her.</p>
     <div id="episode" hidden><h3>Last night's open show</h3><p class="ep"><b id="ep-task"></b><small id="ep-when"></small></p><div id="ep-why"><p>She read her own first draft back and sent it back to herself, because:</p><ul id="ep-caught"></ul></div><button id="ep-watch" class="second" type="button">Watch it</button></div>
-    <p id="nights-note">Every night she has worked by herself. The owner's own tasks stay private.</p>
+    <p id="nights-note">Her own log of the nights, written as she works. Nobody's tasks are named in it.</p>
     <table><thead><tr><th scope="col">Night</th><th scope="col">What she did</th><th scope="col">Took</th></tr></thead><tbody id="nights"></tbody></table>
   </section>
 </div>

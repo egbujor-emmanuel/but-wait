@@ -9,7 +9,7 @@ import { LINES, parts, voiceFor, recording } from '../server/lines.js';
 
 export async function houseLines() {
   const all = Object.values(LINES).flat().map(text => ({ text, voice: voiceFor('line') }));
-  for (const show of everyShow()) for (const [part, text] of Object.entries(parts(finish('', show, 'house')))) all.push({ text, voice: voiceFor(part) });
+  for (const show of everyShow()) for (const [part, text] of Object.entries(parts(finish('', show, 'house')))) all.push({ text, voice: voiceFor(part, show.lang) });
   const named = await Promise.all(all.map(async l => [await recording(l.text, l.voice), l]));
   return new Map(named);
 }

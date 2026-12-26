@@ -79,7 +79,26 @@ const GENTLE = { id: 'gentle', prop: 'letter', minutes: 12,
   but: '', said: '',
   gift: ['Some words, if they help', "To someone you trust:\nI've got something hard to deal with and I keep putting it off. You don't need to fix it. Could you sit with me, or stay on the phone, while I do the first bit?\n\nTo the person or place that can help:\nHello, my name is [your name]. I need some help with [what it is, in as few words as you like]. What is the first step, and how soon could I be seen?\n\nIf you feel unsafe right now, call your local emergency number."],
   first: 'Choose one person who could be with you for this, and send them just the word hello.' };
+// Played when no AI is there and the sentence isn't plainly a chore: no jokes, and it fits a drawer as well as a bad day.
+const PLAIN = { id: 'plain', prop: 'letter', minutes: 12,
+  pitch: "I'll keep this one simple, with no sales talk. Here is a small way in, for whatever this is. And if it's more than a job on a list, you don't have to carry it by yourself.",
+  but: '', said: '',
+  gift: ['A small way in', "The part I can do today: [one small part]\nWhat I need within reach: [things]\nWho could help, or keep me company: [name]\nWhen I will stop: [a time]\n\nA message you can send:\nHi [name], I've got something I keep putting off. Could you keep me company while I start?\n\nIf anyone is in danger right now, call your local emergency number."],
+  first: 'Send one person you trust a hello. That is the whole step.' };
+const PLAIN_ABROAD = {
+  es: { pitch: 'Esta vez te lo cuento sin espectáculo. Aquí tienes una forma pequeña de empezar, sea lo que sea. Y si es algo más que una tarea, no tienes que llevarlo a solas.', gift: ['Una forma pequeña de empezar', 'La parte que puedo hacer hoy: [una parte pequeña]\nLo que necesito a mano: [cosas]\nQuién puede ayudarme o hacerme compañía: [nombre]\nCuándo voy a parar: [una hora]\n\nUn mensaje para enviar:\nHola, [nombre]. Hay algo que llevo tiempo dejando para después. ¿Me haces compañía mientras empiezo?\n\nSi alguien está en peligro ahora mismo, llama al número de emergencias de tu país.'], first: 'Mándale un hola a una persona de confianza. Ese es el paso entero.' },
+  fr: { pitch: "Cette fois, je te le dis simplement, sans numéro. Voici une petite façon de commencer, quoi que ce soit. Et si c'est plus lourd qu'une simple tâche, tu n'as pas à le porter sans aide.", gift: ['Une petite façon de commencer', "Ce que je peux faire aujourd'hui : [une petite partie]\nCe qu'il me faut à portée de main : [choses]\nQui peut m'aider ou me tenir compagnie : [nom]\nQuand je m'arrête : [une heure]\n\nUn message à envoyer :\nSalut [nom], il y a quelque chose que je repousse depuis longtemps. Tu peux me tenir compagnie pendant que je commence ?\n\nSi quelqu'un est en danger maintenant, appelle le numéro d'urgence de ton pays."], first: "Envoie un bonjour à une personne de confiance. C'est tout, pour cette étape." },
+  de: { pitch: 'Diesmal sage ich es ganz einfach, ohne Show. Hier ist ein kleiner Anfang, egal worum es geht. Und wenn es mehr ist als eine Aufgabe, musst du es nicht allein tragen.', gift: ['Ein kleiner Anfang', 'Was ich heute schaffen kann: [ein kleiner Teil]\nWas ich griffbereit brauche: [Dinge]\nWer mir helfen oder Gesellschaft leisten kann: [Name]\nWann ich aufhöre: [Uhrzeit]\n\nEine Nachricht zum Abschicken:\nHallo [Name], ich schiebe etwas schon lange vor mir her. Leistest du mir Gesellschaft, während ich anfange?\n\nWenn gerade jemand in Gefahr ist, ruf die Notrufnummer in deinem Land an.'], first: 'Schick einer Person, der du vertraust, ein Hallo. Das ist der ganze Schritt.' },
+  it: { pitch: 'Questa volta te lo dico in modo semplice, senza spettacolo. Ecco un piccolo modo per cominciare, qualunque cosa sia. E se è più di una faccenda, non devi portarla senza aiuto.', gift: ['Un piccolo modo per cominciare', "La parte che posso fare oggi: [una piccola parte]\nCosa mi serve a portata di mano: [cose]\nChi può aiutarmi o farmi compagnia: [nome]\nQuando mi fermo: [un'ora]\n\nUn messaggio da mandare:\nCiao [nome], c'è una cosa che rimando da tempo. Mi fai compagnia mentre comincio?\n\nSe qualcuno è in pericolo adesso, chiama il numero di emergenza del tuo paese."], first: 'Manda un ciao a una persona di cui ti fidi. Il passo è tutto qui.' },
+  nl: { pitch: 'Deze keer vertel ik het gewoon, zonder show. Hier is een klein begin, wat het ook is. En als het meer is dan een klusje, hoef je het niet alleen te dragen.', gift: ['Een klein begin', 'Wat ik vandaag kan doen: [een klein stukje]\nWat ik bij de hand nodig heb: [spullen]\nWie me kan helpen of gezelschap kan houden: [naam]\nWanneer ik stop: [een tijd]\n\nEen bericht om te sturen:\nHoi [naam], er is iets wat ik al lang uitstel. Wil je me gezelschap houden terwijl ik begin?\n\nAls er nu iemand in gevaar is, bel het alarmnummer van je land.'], first: 'Stuur iemand die je vertrouwt een hallo. Dat is de hele stap.' }
+};
+const plainShow = lang => ({ ...dress({ ...PLAIN, ...PLAIN_ABROAD[lang] }, 0, 'gentle'), lang: PLAIN_ABROAD[lang] ? lang : 'en' });
 // One show each for the other languages she speaks, so an outage never answers Spanish in English.
+const GRIEF = { id: 'grief', re: /funeral|eulogy|obituary|cremat|ashes|burial|grave|headstone|memorial|passed away|died|death|bereave|late (?:husband|wife|mum|mom|mother|dad|father|partner|brother|sister|son|daughter)/i, prop: 'letter', minutes: 9,
+  pitch: "I'm sorry. This is a lot to carry, and none of it has to be done alone. Here are the few things that matter first, in order.",
+  but: '', said: '',
+  gift: ['The first few things, in order', "1. Ask one person to help with calls: [name].\n2. Ring a funeral director. You can say: \"Hello, my [who they were to you] has died, and I don't know what happens next. Could you talk me through it?\"\n3. Before you agree to anything, ask: \"Could you send me the full cost in writing?\"\n4. Write down anything they told you they wanted: [a song, a place, a reading].\n5. Everything else can wait for tomorrow.\n\nTo tell people:\n\"I'm writing with sad news. [Name] died on [day]. We'll share the arrangements when we have them. There's no need to reply.\""],
+  first: 'Send one message to one person you trust: "Could you help me with some calls today?"' };
 const TONGUES = {
   es: { id: 'es', prop: 'box', minutes: 15, retail: 'pensamientos a las dos de la mañana',
     pitch: 'Lleva tanto tiempo en tu lista que ya conoce a las demás tareas por su nombre. Esta noche no la terminas: te llevas solo los primeros quince minutos, que son los únicos que duelen.',
@@ -121,19 +140,24 @@ export function tongue(task) {
 }
 
 const AGAIN = ["You've seen it before, and it's back at the same honest price. ", "It came back from the returns desk without a scratch on it. ", "Yes, this again. It has been very patient. "];
-function dress(r, skips, mode) {
+// The message on the shelf says what it is about, when the viewer said so.
+const about = task => { const t = /\b(?:about|regarding)\s+(.{3,80})$/i.exec(task)?.[1].replace(/[.!?]+$/, ''); return t && !/\b(?:his|her|their|him|them)\b/i.test(t) ? t : ''; };
+function dress(r, skips, mode, task = '') {
+  const topic = r.id === 'message' && about(task), body = topic ? r.gift[1].replace(/\[The one thing you need to say, in one sentence\.\]/, () => `I'm writing about ${topic}. [What you need, in one sentence.]`) : r.gift[1];
   const pitch = mode === 'show' && skips > 0 && !TONGUES[r.id] ? AGAIN[(skips - 1) % AGAIN.length] + r.pitch : r.pitch;
-  return { mode, reel: r.id, lang: TONGUES[r.id] ? r.id : 'en', prop: r.prop, minutes: r.minutes, retail: r.retail || '', pitch, but: r.but, said: r.said, gift: { title: r.gift[0], body: r.gift[1] }, first: r.first };
+  return { mode, reel: r.id, lang: TONGUES[r.id] ? r.id : 'en', prop: r.prop, minutes: r.minutes, retail: r.retail || '', pitch, but: r.but, said: r.said, gift: { title: r.gift[0], body }, first: r.first };
 }
-export function houseShow(task, { skips = 0, mode = 'show', lang = 'en' } = {}) {
-  return dress(mode === 'gentle' ? GENTLE : TONGUES[lang] || R.find(x => x.re.test(task)) || GENERIC, skips, mode);
+export function houseShow(task, { skips = 0, mode = 'show', lang = 'en', plain = false } = {}) {
+  if (plain) return plainShow(lang);
+  return dress(mode === 'gentle' ? (GRIEF.re.test(task) ? GRIEF : GENTLE) : TONGUES[lang] || R.find(x => x.re.test(task)) || GENERIC, skips, mode, task);
 }
 // Every show the reel can play, so each line can be recorded in advance and none is missed.
-export const everyShow = () => [...[...R, GENERIC].flatMap(r => [undefined, ...AGAIN].map((_, skips) => dress(r, skips, 'show'))), ...Object.values(TONGUES).map(r => dress(r, 0, 'show')), dress(GENTLE, 0, 'gentle')];
+export const everyShow = () => [...[...R, GENERIC].flatMap(r => [undefined, ...AGAIN].map((_, skips) => dress(r, skips, 'show'))), ...Object.values(TONGUES).map(r => dress(r, 0, 'show')), dress(GENTLE, 0, 'gentle'), dress(GRIEF, 0, 'gentle'), ...['en', ...Object.keys(PLAIN_ABROAD)].map(plainShow)];
 
 export function houseHaggle(round, before, mode, first) {
   if (mode === 'gentle') return { line: LINES.kind[0], first: first || 'Nothing today. That counts.' };
-  if (before === 1 || round > LINES.haggle.length) return { line: LINES.final[0], first };
-  return { line: LINES.haggle[round - 1], first };
+  const step = first || 'Stand up. That one is free.';
+  if (before === 1 || round > LINES.haggle.length) return { line: LINES.final[(round - 1) % LINES.final.length], first: step };
+  return { line: LINES.haggle[round - 1], first: step };
 }
 export const PROPS = ['box', 'phone', 'letter', 'form', 'laptop', 'sponge', 'wrench', 'shoe', 'book', 'pillow', 'card', 'plant', 'suitcase', 'gift'];

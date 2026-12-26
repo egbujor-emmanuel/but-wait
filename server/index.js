@@ -11,6 +11,8 @@ import { parts, voiceFor, recording, script, LINES } from './lines.js';
 import * as store from './store.js';
 import { nightShift, prepare } from './night.js';
 import { choose } from './choose.js';
+import * as guests from './guests.js';
+import { triage, isStop, STOP } from './safety.js';
 
 const PUBLIC = join(import.meta.dirname, '..', 'public');
 const TYPES = { '.html': 'text/html; charset=utf-8', '.css': 'text/css; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.svg': 'image/svg+xml', '.png': 'image/png', '.ico': 'image/x-icon', '.woff2': 'font/woff2', '.webmanifest': 'application/manifest+json', '.txt': 'text/plain; charset=utf-8', '.mp3': 'audio/mpeg' };
@@ -19,13 +21,13 @@ const HEAD = { 'x-content-type-options': 'nosniff', 'referrer-policy': 'no-refer
 
 const zip = promisify(gzip), ZIPS = /^(text\/|application\/(json|manifest)|image\/svg)/;
 
-// Shows live here only so their voice lines can be played back. Visitors' tasks are never written to disk.
+// Shows live here only so their voice lines can be played back. A visitor's task is written to disk only if they leave it with her overnight.
 const onAir = new Map();
 const hold = (id, lang, lines) => { onAir.set(id, { lang, lines }); if (onAir.size > 400) onAir.delete(onAir.keys().next().value); return id; };
 const air = (show, id = randomUUID()) => ({ id: hold(id, show.lang, parts(show)), ...show });
 
 // Each kind of call has an allowance: for everyone in a day, for one person in a day, and for one person in a minute.
-const LIMIT = { shows: [Number(process.env.MAX_SHOWS || 500), 40, 10], haggles: [600, 60, 12], voice: [Number(process.env.MAX_VOICE || 3500), 400, 60], calls: [400, 40, 8], sound: [5000, 60, 20] };
+const LIMIT = { shows: [Number(process.env.MAX_SHOWS || 500), 40, 10], haggles: [600, 60, 12], voice: [Number(process.env.MAX_VOICE || 3500), 400, 60], calls: [400, 40, 8], sound: [5000, 60, 20], left: [80, 4, 3], looks: [6000, 300, 40] };
 const OUTCOMES = ['player', 'graph', 'blocked', 'nofile', 'muted'], DEVICES = ['iphone', 'android', 'windows', 'mac', 'other'];
 let day = '', used = {}, people = new Map();
 const person = req => String(req.headers['fly-client-ip'] || String(req.headers['x-forwarded-for'] || '').split(',').pop().trim() || req.socket.remoteAddress);
@@ -55,8 +57,27 @@ async function lastNight() { // the open show, with the names of its recordings
 }
 
 // The visitor's half of the API can be called from the backup address. It uses no cookies; the owner's half stays same-site.
-const OPEN = new Set(['/api/health', '/api/pitch', '/api/haggle', '/api/call', '/api/night', '/api/voice', '/api/log', '/api/episode', '/api/sound']);
+const OPEN = new Set(['/api/health', '/api/pitch', '/api/haggle', '/api/call', '/api/night', '/api/voice', '/api/log', '/api/episode', '/api/sound', '/api/tonight', '/api/tonight/look', '/api/tonight/wake', '/api/tonight/skip', '/api/tonight/forget']);
 const BACKUP = process.env.BACKUP_ORIGIN || 'https://butwait-tv.netlify.app';
+// One task left with her overnight. The key comes in the body, never in an address, so it can't end up in a log.
+const KEY = /^[\w-]{22}$/;
+const place = g => ({ task: g.task, added: g.added, until: g.added + guests.KEPT_DAYS * 86_400_000, skips: g.skips, made: g.made && g.show ? g.made : 0, how: g.how || '', steps: g.steps, caught: g.caught, show: g.show ? air(g.show, `left-${g.h.slice(0, 32)}`) : null });
+async function tonight(req, res, act) {
+  const b = await body(req);
+  if (!act) {
+    const task = cleanTask(b.task), kind = triage(task); if (!task) return send(res, 400, { error: 'Type a task first.' });
+    if (isStop(kind)) return send(res, 200, { mode: 'stop', task, ...STOP[kind] });
+    const key = allow(req, 'left') && await guests.leave({ task, skips: count(b.skips, 9), last: String(b.last || '').slice(0, 420) });
+    return key ? send(res, 200, { key, ...place(await guests.find(key)) }) : send(res, 429, { error: 'Her hands are full tonight. Your list is safe here, so try again tomorrow.' });
+  }
+  if (!KEY.test(b.key) || !allow(req, 'looks')) return send(res, 404, { error: 'gone' });
+  let g = await guests.find(b.key); if (!g) return send(res, 404, { error: 'gone' });
+  if (act === 'forget') { await guests.forget(b.key); return send(res, 200, { ok: true }); }
+  if (act === 'skip') await guests.skip(b.key);
+  if (act === 'wake' && !g.show) await guests.finish(g.h, g.skips, await prepare(g.task, g.skips, { last: g.last, ...(mayWrite(req, 3) ? {} : { write: null }) }), 'woken');
+  g = await guests.find(b.key); return g ? send(res, 200, place(g)) : send(res, 404, { error: 'gone' });
+}
+
 async function api(req, res, url) {
   const p = url.pathname, m = req.method;
   if (OPEN.has(p)) res.setHeader('access-control-allow-origin', BACKUP);
@@ -79,6 +100,7 @@ async function api(req, res, url) {
     const { show, steps, caught } = await prepare(pick.task.text, pick.task.skips, { last: pick.task.last, ...(mayWrite(req, 3) ? {} : { write: null }) }); // it may ask the AI three times
     return send(res, 200, { picked: pick.task.id, why: pick.why, steps, caught, show: air(show) });
   }
+  if (/^\/api\/tonight(?:\/(?:look|wake|skip|forget))?$/.test(p) && m === 'POST') return tonight(req, res, p.split('/')[3]);
   if (p === '/api/voice') {
     const line = url.searchParams.get('line'), id = url.searchParams.get('id'), part = url.searchParams.get('part'), seg = onAir.get(id);
     const text = line ? Object.hasOwn(LINES, line) && LINES[line][url.searchParams.get('n') | 0] : seg && Object.hasOwn(seg.lines, part) && seg.lines[part], voice = voiceFor(line ? 'line' : part, seg?.lang);
@@ -109,7 +131,7 @@ async function files(req, res, url) {
   let p; try { p = normalize(decodeURIComponent(url.pathname)).replace(/^[/\\]+/, ''); } catch { return send(res, 400, { error: 'Bad address.' }); }
   if (!p || p === 'my-channel') p = 'index.html'; else if (!extname(p)) p += '.html';
   // The house reel is also sent to the browser, so a show can start even if this server stops answering.
-  const reel = /^house[\\/](house|safety|show|lines|choose)\.js$/.exec(p);
+  const reel = /^house[\\/](house|safety|show|lines|choose|chores)\.js$/.exec(p);
   let f = reel ? join(import.meta.dirname, reel[1] + '.js') : join(PUBLIC, p); if (!reel && !f.startsWith(PUBLIC)) return send(res, 404, { error: 'Not found.' });
   const name = /^voice[\\/]([0-9a-f]{32}\.mp3)$/.exec(p)?.[1]; if (name) { if (!episode.at) await lastNight().catch(() => {}); if (episode.files.has(name)) f = await kept(name) || f; }
   try {

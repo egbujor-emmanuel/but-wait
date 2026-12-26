@@ -16,8 +16,9 @@ export const LINES = {
   hold: ['Hold the line, caller.', "Don't touch that dial.", 'Somebody get the good pedestal.'],
   sold: ['Sold! To the person who has been avoiding it.'],
   later: ["Not tonight? That's fine. I'll be here tomorrow. I'm always here."],
-  haggle: ["You drive a hard bargain. I'll cut it in half, and I'm not even angry.", "My manager is going to hear about this. I am my manager. She says fine.", "That's my final offer. One tiny payment, and I'll throw in the pedestal."],
-  final: ["Darling, it's already almost free. Any lower and I'd be paying you."],
+  haggle: ["You drive a hard bargain. I'll cut the price right down, and I'm not even angry.", "My manager is going to hear about this. I am my manager. She says fine.", "That's my final offer. Three tiny payments, and I'll throw in the pedestal."],
+  left: ["I've got it. Go and do something nice. It'll be ready when you come back."],
+  final: ["Darling, it's already almost free. Any lower and I'd be paying you.", "I can't go lower. But I'll throw in the box it came in, and it's a lovely box."],
   kind: ["Then it can wait. Look after yourself first. I'll keep it safe back here."]
 };
 

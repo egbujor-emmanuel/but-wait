@@ -5,7 +5,7 @@ set -e
 SPRITE="$1"; HERE="$2"; OUT="$3"
 [ -n "$OUT" ] && [ ! -e "$OUT" ] || { echo "give a folder that does not exist yet"; exit 1; }
 mkdir -p "$OUT/house"; cp -r public/. "$OUT/"
-for f in house safety show lines choose; do cp "server/$f.js" "$OUT/house/"; done
+for f in house safety show lines choose chores; do cp "server/$f.js" "$OUT/house/"; done
 curl -fsS -m 30 "$SPRITE/api/log" | node -e 'let s="";process.stdin.on("data",d=>s+=d).on("end",()=>console.log(JSON.stringify({saved:Date.now(),nights:JSON.parse(s).nights})))' > "$OUT/nights.json"
 # last night's open show, with her recordings of it
 curl -fsS -m 30 "$SPRITE/api/episode" > "$OUT/episode.json"

@@ -1,6 +1,8 @@
 import { makeStage } from './stage.js';
 import { LINES, parts, voiceFor, recording } from '/house/lines.js';
-import { triage, isStop, STOP } from '/house/safety.js';
+import { triage, isStop, STOP, ordinary } from '/house/safety.js';
+import { drawGift, giftText } from './gift.js';
+import { saveEvent } from './calendar.js';
 import { unlock, isMuted, setMuted, stop as hush, fetchVoice, sayLine, ding, onOutcome, canListen, listen } from './audio.js';
 const $ = id => document.getElementById(id), gsap = window.gsap;
 const still = matchMedia('(prefers-reduced-motion: reduce)').matches, OWNER = location.pathname === '/my-channel';
@@ -9,7 +11,7 @@ const HOLD = LINES.hold;
 /* ---- where she is: this page asks her Sprite, and carries on alone if it doesn't answer ---- */
 const API = document.querySelector('meta[name=sprite]')?.content || '';
 let up = null; // null: not known yet
-const knock = () => fetch(`${API}/api/health`, { signal: AbortSignal.timeout(8000) }).then(r => r.ok && r.json()).then(j => { up = Boolean(j?.ok); }).catch(() => { up = false; }).then(() => { $('call').hidden = !canListen() || !up; });
+const knock = () => fetch(`${API}/api/health`, { signal: AbortSignal.timeout(8000) }).then(r => r.ok && r.json()).then(j => { up = Boolean(j?.ok); }).catch(() => { up = false; }).then(() => { $('call').hidden = !canListen() || !up; drawList(); });
 const wait = ms => new Promise(r => setTimeout(r, ms));
 const recorded = (text, voice, after) => voice ? fetchVoice(recording(text, voice).then(f => `/voice/${f}`), after) : null;
 const line = (kind, n = 0) => recorded(LINES[kind][n], voiceFor('line'));
@@ -27,16 +29,21 @@ const patch = (id, f) => keep(list.map(t => t.id === id ? { ...t, ...f(t) } : t)
 const newId = () => `${Date.now()}-${Math.random().toString(36).slice(2, 8)}`;
 function remember(text) { const old = list.find(t => t.text.toLowerCase() === text.toLowerCase()); if (old) { patch(old.id, () => ({ status: 'waiting' })); return old.id; } const id = newId(); keep([...list, { id, text, skips: 0, added: Date.now(), status: 'waiting' }]); return id; }
 
+if (!OWNER) addEventListener('storage', e => { if (e.key === KEY) { list = load(); drawList(); } }); // the same list open in another tab
+
 function drawList() {
   $('list').replaceChildren(...[...list].reverse().map(t => {
     const li = document.createElement('li'), b = document.createElement('b'), s = document.createElement('small');
     b.textContent = t.text; const soft = heavy(t);
-    s.textContent = t.status === 'done' ? soft ? 'Done' : 'Done. It never has to be on television again.' : t.status === 'bought' ? soft ? 'Kept' : 'Sold to you' : soft ? 'Here when you want it' : t.show ? 'Show ready' : t.skips ? `Returned ${t.skips === 1 ? 'once' : plural(t.skips, 'time')}` : 'Waiting its turn';
+    s.textContent = t.status === 'done' ? soft ? 'Done' : 'Done. It never has to be on television again.' : t.status === 'bought' ? soft ? 'Kept' : 'Sold to you' : t.tonight ? t.show ? 'She worked on it. Your show is ready' : 'With her tonight' : soft ? 'Here when you want it' : t.show ? 'Show ready' : t.skips ? `Returned ${t.skips === 1 ? 'once' : plural(t.skips, 'time')}` : 'Waiting its turn';
     b.append(s); li.append(b); if (t.status !== 'waiting') li.className = 'won';
     const btn = (label, fn) => { const x = document.createElement('button'); x.className = 'plain'; x.type = 'button'; x.textContent = label; x.setAttribute('aria-label', `${label}: ${t.text}`); x.onclick = fn; li.append(x); };
-    if (t.status === 'waiting') btn(soft ? 'Open' : t.show ? 'Watch it' : 'Put on air', () => { unlock(); toTop(); air(t.text, t.id, t.show || null); });
+    if (t.status === 'waiting' && t.tonight) btn('Look in on it', () => { unlock(); toTop(); openTonight(t.tonight); });
+    else if (t.status === 'waiting') btn(soft ? 'Open' : t.show ? 'Watch it' : 'Put on air', () => { unlock(); toTop(); air(t.text, t.id, t.show || null); });
+    if (t.status === 'waiting' && !t.tonight && up && !OWNER) btn('Leave it with her', () => { unlock(); leave(t.text, t.id); });
+    if (t.status === 'bought' && t.show?.gift) btn('Open the gift', () => { unlock(); openKept(t); });
     if (t.status === 'bought') btn('Mark as done', () => OWNER ? owner('done', { id: t.id }) : patch(t.id, () => ({ status: 'done' })));
-    btn('Remove', () => OWNER ? owner('remove', { id: t.id }) : keep(list.filter(x => x.id !== t.id)));
+    btn('Remove', () => OWNER ? owner('remove', { id: t.id }) : takeBack(t) || keep(list.filter(x => x.id !== t.id)));
     return li; }));
   const waiting = list.filter(t => t.status === 'waiting').length;
   $('empty').hidden = list.length > 0; $('night').hidden = !waiting; stage.jumper(list.filter(t => t.status !== 'waiting' && !heavy(t)).length);
@@ -52,11 +59,11 @@ async function say(text, voice, alive, opts = {}) {
   if (alive()) { $('voice-note').textContent = "Her voice didn't load for that line, so you got the words. The show carries on."; $('voice-note').hidden = heard; }
 }
 function state(s, mode = '') { document.body.dataset.state = s; document.body.dataset.mode = mode; }
-function reset() { run++; hush(); hide('voice-note', 'sound-help', 'hear'); clearInterval(clock); hide('caller', 'gift', 'offer', 'stop', 'after', 'timer', 'haggle'); gsap.set('#sold', { visibility: 'hidden' }); stage.product(null); stage.price(null); stage.gesture(false); stage.frenzy(false); stage.lights(0); stage.mouth(0); return run; }
+function reset() { run++; hush(); hide('voice-note', 'sound-help', 'hear'); clearInterval(clock); hide('caller', 'gift', 'offer', 'stop', 'after', 'timer', 'haggle', 'tonight'); gsap.set('#sold', { visibility: 'hidden' }); stage.product(null); stage.price(null); stage.gesture(false); stage.frenzy(false); stage.lights(0); stage.mouth(0); return run; }
 const GREETING = OWNER ? 'private' : 'hello', greeting = line(GREETING);
 let clicked = false; // browsers keep a page silent until the first click, so she waits for one and says so
 function idle(kind = GREETING, aloud = kind && kind !== GREETING) { // kind null: nothing cheerful after a hard thing
-  const me = reset(); state('idle'); now = null; forget(); show('order'); stage.product('box'); $('hear').hidden = clicked || isMuted(); hide('sound-help');
+  const me = reset(); state('idle'); now = null; forget(); if (/^#(?:tonight|sell)=/.test(location.hash)) history.replaceState(null, '', location.pathname); show('order'); stage.product('box'); $('hear').hidden = clicked || isMuted(); hide('sound-help');
   if (aloud && clicked) { say(LINES[kind][0], line(kind), () => me === run); return; }
   words(kind ? LINES[kind][0] : ''); [...$('words').children].forEach(s => s.classList.add('on'));
 }
@@ -85,16 +92,16 @@ async function air(task, id, ready = null, voices = null) {
   state('hold', quiet ? 'gentle' : ''); hide('order'); show('offer'); hide('choose', 'money', 'ahead'); if (quiet) { stage.lights(.42); words('One moment.'); [...$('words').children].forEach(x => x.classList.add('on')); }
   $('item-no').textContent = String(Math.max(1, list.findIndex(t => t.id === id) + 1)).padStart(3, '0'); $('item-name').textContent = task;
   const n = Math.floor(Math.random() * HOLD.length), asked = ready ? Promise.resolve(ready) : getShow(task, item?.skips || 0, item?.last || '');
-  let here = false; asked.then(() => { here = true; });
-  const stall = async () => { for (let i = n; i < n + HOLD.length && alive(); i++) { await say(HOLD[i % 3], line('hold', i % 3), alive, { patience: 1500 }); for (let ms = 0; ms < 1800 && !here; ms += 100) await wait(100); if (here) return; } }; // no dead air on a slow night
+  const calm = !ordinary(task); let here = false; asked.then(() => { here = true; }); // not plainly a chore: one neutral line and no patter until she has read it
+  const stall = async () => { for (let i = n; i < n + HOLD.length && alive(); i++) { if (!calm || i === n) { const k = calm ? 0 : i % 3; await say(HOLD[k], line('hold', k), alive, { patience: 1500 }); } for (let ms = 0; ms < 1800 && !here; ms += 100) await wait(100); if (here) return; } }; // no dead air on a slow night
   const talk = ready || quiet ? Promise.resolve() : stall();
   const s = await asked; if (!alive()) return;
   if (s.mode === 'stop') { stopScreen(s); return; }
-  const v = voices || voicesFor(s), text = parts(s); now = { id, show: s, voices: v, round: 0, first: s.first };
+  const v = voices || voicesFor(s), text = parts(s); now = { id, show: s, voices: v, round: 0, first: s.first, filled: { ...mine } }; bookmark();
   if (s.mode === 'gentle') patch(id, () => ({ gentle: true })); else { fill(s); show('ahead'); } // the gift is one press away as soon as it exists
   await talk; if (!alive()) return;
   state('pitch', s.mode); fill(s);
-  if (s.mode === 'gentle') { stage.lights(.42); await say(text.pitch, v.pitch, alive); if (alive()) finale(s); return; }
+  if (s.mode === 'gentle') { stage.lights(.42); finale(s); say(text.pitch, v.pitch, alive); return; } // nobody waits for help
   stage.product(s.prop); stage.gesture(true);
   await say(text.pitch, v.pitch, alive); if (!alive()) return;
   show('money'); stage.price(s.minutes); ding(); gsap.from('#money > div', { x: -30, opacity: 0, stagger: .12, duration: still ? 0 : .35, clearProps: 'all' });
@@ -105,11 +112,12 @@ async function air(task, id, ready = null, voices = null) {
   await say(text.gift, v.gift, alive); if (!alive()) return;
   finale(s);
 }
-function fill(s) { $('retail').textContent = s.retail; $('price').textContent = plural(s.minutes, 'minute'); $('pays').textContent = `3, at ${plural(s.payments.minutes, 'minute')} each`; const soft = s.mode === 'gentle'; document.querySelector('#gift .tag').textContent = soft ? 'Already written for you' : 'Your free gift'; $('send').hidden = soft; $('talk').hidden = !soft; $('again').textContent = soft ? 'Back to the start' : 'Sell me something else'; $('gift-title').textContent = s.gift.title; $('gift-body').textContent = s.gift.body; }
+let mine = {}; // the viewer's own name, typed once and offered in the next gift until the page closes
+function fill(s) { $('retail').textContent = s.retail; $('price').textContent = plural(s.minutes, 'minute'); $('pays').textContent = `3, at ${plural(s.payments.minutes, 'minute')} each`; const soft = s.mode === 'gentle'; document.querySelector('#gift .tag').textContent = soft ? 'Already written for you' : 'Your free gift'; $('send').hidden = soft; $('talk').hidden = !soft; $('again').textContent = soft ? 'Back to the start' : 'Sell me something else'; $('gift-title').textContent = s.gift.title; drawGift($('gift-body'), s.gift.body, now.filled ||= { ...mine }, (key, value) => { now.filled = { ...now.filled, [key]: value }; if (key === 'your name') mine = { [key]: value }; bookmark(); }); }
 function giftOut() { if (!$('gift').hidden) return; show('gift'); $('gift-body').scrollTop = 0; gsap.from('#gift', { y: 160, scale: .5, rotation: 9, opacity: 0, duration: still ? 0 : .65, ease: 'back.out(1.5)', clearProps: 'all' }); }
 function finale(s) {
   const soft = s.mode === 'gentle'; state('offer', soft ? 'gentle' : ''); stage.frenzy(false); giftOut(); hide('ahead', 'haggle'); show('choose'); if (!soft) show('money'); bookmark();
-  $('buy').textContent = soft ? 'Keep this' : "I'll take it"; $('skip').textContent = soft ? 'Another time' : 'Not tonight'; $('deal').hidden = soft || now.round >= 3 || s.payments.minutes <= 1; $('buy').focus({ preventScroll: true });
+  $('buy').textContent = soft ? 'Keep this' : "I'll take it"; $('skip').textContent = soft ? 'Another time' : 'Not tonight'; $('deal').hidden = soft || now.round >= 3; $('buy').focus({ preventScroll: true });
 }
 function ahead() { const v = now, s = v?.show; if (!s) return; const me = reset(); now = v; show('offer'); stage.product('gift'); ding('jingle'); finale(s); say(parts(s).gift, v.voices.gift, () => me === run); }
 
@@ -142,7 +150,7 @@ async function callIn(button, note, done) {
 
 /* ---- a reload or the back button never loses a show ---- */
 const SHOW = 'butwait.show';
-function bookmark() { try { sessionStorage.setItem(SHOW, JSON.stringify({ id: now.id, show: now.show, round: now.round, first: now.first })); } catch { /* private window */ } }
+function bookmark() { try { sessionStorage.setItem(SHOW, JSON.stringify({ id: now.id, show: now.show, round: now.round, first: now.first, filled: now.filled })); } catch { /* private window */ } }
 function forget() { try { sessionStorage.removeItem(SHOW); } catch { /* private window */ } }
 function reopen() {
   let b; try { b = JSON.parse(sessionStorage.getItem(SHOW)); } catch { return false; } if (!b?.show?.gift || !b.show.payments) return false;
@@ -154,11 +162,11 @@ addEventListener('popstate', () => { if (document.body.dataset.state !== 'idle')
 function stopScreen(s) { toTop(); reset(); forget(); state('stop', 'gentle'); stage.lights(.7); words(''); hide('order'); $('stop-title').textContent = s.title; $('stop-text').textContent = s.pitch; const a = $('stop-link'); a.hidden = !s.link; if (s.link) { a.href = s.link.href; a.textContent = s.link.label; } show('stop'); $('stop-title').focus({ preventScroll: true }); keep(list.filter(t => t.text !== s.task)); }
 
 /* ---- after the offer ---- */
-function after(text, main, onMain, other, onOther) { hide('choose', 'ahead'); $('after-text').textContent = text; $('after-main').textContent = main; $('after-main').onclick = onMain; $('after-other').textContent = other; $('after-other').onclick = onOther; show('after'); $('after-main').focus({ preventScroll: true }); }
-const finished = () => { const { id, show: s } = now; OWNER ? owner('done', { id }) : patch(id, () => ({ status: 'done' })); clearInterval(clock); toTop(); idle(s.mode === 'gentle' ? null : 'paid'); };
+function after(text, main, onMain, other, onOther) { hide('choose', 'ahead'); $('after-text').textContent = text; $('after-main').textContent = main; $('after-main').onclick = onMain; $('after-other').textContent = other; $('after-other').onclick = onOther; show('after', 'after-other'); $('after-main').focus({ preventScroll: true }); }
+const finished = () => { const { id, show: s } = now; OWNER ? owner('done', { id }) : patch(id, () => ({ status: 'done', show: null })); clearInterval(clock); toTop(); idle(s.mode === 'gentle' ? null : 'paid'); };
 function buy() {
-  const { id, show: s, voices, first } = now, gentle = s.mode === 'gentle', me = ++run; hush(); hide('haggle'); stage.price(null);
-  OWNER ? owner('buy', { id }) : patch(id, () => ({ status: 'bought' })); state('sold', gentle ? 'gentle' : '');
+  const { id, show: s, voices, first } = now, gentle = s.mode === 'gentle', me = ++run; hush(); hide('haggle', 'money'); stage.price(null); forget();
+  if (OWNER) owner('buy', { id }); else { takeBack(list.find(t => t.id === id)); patch(id, () => ({ status: 'bought', tonight: null, show: { ...s, first }, filled: now.filled })); } state('sold', gentle ? 'gentle' : '');
   if (!gentle) { ding('sold'); gsap.fromTo('#sold', { visibility: 'visible', scale: 3, rotation: 12, opacity: 0 }, { scale: 1, rotation: -11, opacity: 1, duration: still ? 0 : .32, ease: 'power4.in' }); gsap.to('#sold', { opacity: 0, delay: 2.4, duration: .4 }); }
   say(parts({ ...s, first }).first, voices.first, () => me === run);
   after(`${gentle ? 'One small thing, whenever you are ready.' : 'Two minutes is the deposit. Start with this:'} ${first}`, gentle ? 'I did it' : 'Start my two minutes', gentle ? finished : startClock, gentle ? 'Later' : 'Already did it', gentle ? () => idle(null) : finished);
@@ -166,14 +174,66 @@ function buy() {
 }
 const phone = () => matchMedia('(max-width:820px),(max-aspect-ratio:1/1)').matches;
 function startClock() { let left = 120; const draw = () => { $('clock').textContent = `${Math.floor(left / 60)}:${String(left % 60).padStart(2, '0')}`; }; draw(); show('timer'); const end = Date.now() + 120000; clearInterval(clock);
-  clock = setInterval(() => { left = Math.max(0, Math.round((end - Date.now()) / 1000)); draw(); if (!left) { clearInterval(clock); ding('sold'); $('after-text').textContent = "That's your deposit, paid. Stopping is allowed. Carrying on is also allowed."; } }, 250);
+  clock = setInterval(() => { left = Math.max(0, Math.round((end - Date.now()) / 1000)); draw(); if (!left) { clearInterval(clock); ding('sold'); hide('after-other'); $('after-text').textContent = "That's your deposit, paid. Stopping is allowed. Carrying on is also allowed."; } }, 250);
   $('after-main').textContent = 'I did it'; $('after-main').onclick = finished; $('after-other').textContent = 'Stop the clock'; $('after-other').onclick = () => { toTop(); idle('refund'); }; }
 function pass() {
-  const { id, show: s } = now, soft = s.mode === 'gentle', me = reset(), task = s.task; forget(); state('later', soft ? 'gentle' : ''); show('offer'); hide('money'); toTop();
-  if (OWNER) owner('skip', { id }); else patch(id, t => ({ skips: t.skips + 1, status: 'waiting', last: s.pitch }));
+  const { id, show: s } = now, soft = s.mode === 'gentle', me = reset(), task = s.task, item = list.find(t => t.id === id); forget();
+  if (item?.tonight) { patch(id, t => ({ skips: t.skips + 1, last: s.pitch, show: null })); hide('order'); openTonight(item.tonight, 'skip'); return; } state('later', soft ? 'gentle' : ''); show('offer'); hide('money'); toTop();
+  if (OWNER) owner('skip', { id }); else patch(id, t => ({ skips: t.skips + 1, status: 'waiting', last: s.pitch, show: null }));
   if (soft) { stage.lights(.42); words(''); after("That's all right. It will be on your list when you want it.", 'Back to the start', () => idle(null), 'Open it again', () => { unlock(); air(task, id); }); return; }
   stage.product(s.prop || 'box'); say(LINES.later[0], line('later'), () => me === run);
+  if (!OWNER && up) { after(`It's back on the shelf. Or leave it with her: she gets up at ${clockTime(nextShift())} your time, tries a different angle, checks her own work and has it ready in the morning.`, 'Leave it with her tonight', () => { unlock(); leave(task, id); }, 'Fine, try me again', () => { unlock(); air(task, id); }); return; }
   after(OWNER ? "It's back on the shelf. Tonight I'll work out a new angle and have another show ready by morning." : "It's back on the shelf. Next time she'll try to sell it for a different reason.", 'Fine, try me again', () => { unlock(); air(task, id); }, 'Sell me something else', () => idle());
+}
+
+/* ---- leaving one with her overnight: the only time a visitor's task is kept on her Sprite ---- */
+const nextShift = () => { const d = new Date(); d.setUTCHours(1, 0, 0, 0); if (d <= Date.now()) d.setUTCDate(d.getUTCDate() + 1); return d; };
+const clockTime = d => new Date(d).toLocaleTimeString(undefined, { hour: 'numeric', minute: '2-digit' });
+const privateLink = key => `${location.origin}/#tonight=${key}`;
+const takeBack = t => { if (t?.tonight) post('/api/tonight/forget', { key: t.tonight }).catch(() => {}); return false; };
+async function leave(task, id) {
+  const item = list.find(t => t.id === id); toTop(); const me = reset(); hide('order'); show('tonight'); waitingFor('One moment.');
+  try {
+    const g = await post('/api/tonight', { task, skips: item?.skips || 0, last: item?.last || '' }); if (me !== run) return;
+    if (g.mode === 'stop') { stopScreen(g); return; }
+    patch(id, () => ({ tonight: g.key, show: null })); tonightScreen(g.key, g); if (!heavy({ text: task })) say(LINES.left[0], line('left'), () => run === me);
+  } catch (e) { if (me === run) { idle(null); words(e.status === 429 ? e.message : "She can't be reached just now. It's still on your list."); [...$('words').children].forEach(x => x.classList.add('on')); } }
+}
+function waitingFor(text) { $('tn-title').textContent = text; $('tn-text').textContent = ''; $('tn-steps').replaceChildren(); hide('tn-main', 'tn-cal', 'tn-link', 'tn-forget'); }
+async function openTonight(key, act = 'look') {
+  const me = reset(); state('tonight'); hide('order'); show('tonight'); waitingFor(act === 'wake' ? 'She is up, and working on it.' : 'One moment.'); stage.product('box');
+  try { const g = await post(`/api/tonight/${act}`, { key }, act === 'wake' ? 32000 : 9000); if (me === run) tonightScreen(key, g); }
+  catch (e) {
+    if (me !== run) return; const gone = e.status === 404;
+    if (gone) { const old = list.find(t => t.tonight === key); if (old) patch(old.id, () => ({ tonight: null })); }
+    waitingFor(gone ? 'This one is gone' : "She isn't answering"); $('tn-text').textContent = gone ? 'She keeps a task for seven days, or until its owner takes it back. You can put it on air again any time.' : 'Your task is safe with her. Try this link again in a few minutes.';
+  }
+}
+function tonightScreen(key, g) {
+  if (g.show?.mode === 'stop') { post('/api/tonight/forget', { key }).catch(() => {}); stopScreen(g.show); return; }
+  const id = list.find(t => t.tonight === key)?.id || remember(g.task), soft = heavy({ text: g.task }) || g.show?.mode === 'gentle'; patch(id, () => ({ tonight: key, show: g.show, skips: g.skips }));
+  state('tonight', soft ? 'gentle' : ''); if (soft) stage.lights(.42); else stage.product(g.show ? 'gift' : 'box'); hide('order'); show('tonight'); if (location.hash !== `#tonight=${key}`) history.pushState({ air: 1 }, '', `#tonight=${key}`);
+  const step = t => { const li = document.createElement('li'); li.textContent = t; return li; }, main = $('tn-main');
+  $('tn-title').textContent = g.show ? soft ? 'It is ready when you are' : 'She worked on it' : 'She has it'; words(''); show('tn-main', 'tn-forget', 'tn-link'); $('tn-cal').hidden = Boolean(g.show);
+  $('tn-text').textContent = g.show ? `“${g.task}”. ${g.how === 'woken' ? 'You woke her' : 'She got up'} at ${clockTime(g.made)}${g.skips ? `, and this is a new angle: you passed on it ${g.skips === 1 ? 'once' : plural(g.skips, 'time')}` : ''}.`
+    : `“${g.task}” is on her Sprite. She gets up at ${clockTime(nextShift())} your time and works on it while this page is closed. Come back with this link. It is the only way in, and she forgets the task after seven days.`;
+  $('tn-steps').replaceChildren(...(g.show ? [...g.steps, ...g.caught.map(c => `What she caught: ${c}`)].map(step) : []));
+  main.textContent = g.show ? soft ? 'Open it' : 'Watch it' : 'Wake her now'; main.onclick = () => { unlock(); clicked = true; if (g.show) air(g.task, id, g.show); else openTonight(key, 'wake'); };
+  $('tn-cal').onclick = e => { saveEvent({ title: `But Wait: ${g.task}`, text: `She worked on it overnight. Open it here:\n${privateLink(key)}`, minutes: 15 }); flash(e.target, 'Tomorrow at nine'); };
+  $('tn-link').onclick = e => copy(e.target, privateLink(key));
+  $('tn-forget').onclick = async () => { try { await post('/api/tonight/forget', { key }); } catch (e) { if (e.status !== 404) { $('tn-text').textContent = "That didn't reach her. Try again in a moment."; return; } } patch(id, () => ({ tonight: null, show: null })); idle(null); words('Forgotten. It is only on your own list now.'); [...$('words').children].forEach(x => x.classList.add('on')); };
+  $('tn-title').focus({ preventScroll: true });
+}
+// Coming back in the morning: what she finished is on the screen before anything is pressed.
+async function morning() {
+  let first = null;
+  for (const t of list.filter(x => x.status === 'waiting' && x.tonight && !x.show).slice(-5)) try { const g = await post('/api/tonight/look', { key: t.tonight }, 8000); if (g.show) { first ||= [t.tonight, g]; patch(t.id, () => ({ show: g.show })); } } catch (e) { if (e.status === 404) patch(t.id, () => ({ tonight: null })); }
+  if (first && document.body.dataset.state === 'idle' && !$('task').value && !clicked) { hide('hear'); tonightScreen(...first); }
+}
+function openKept(t) {
+  toTop(); const me = reset(), soft = t.show.mode === 'gentle'; now = { id: t.id, show: t.show, voices: {}, round: 3, first: t.show.first, filled: t.filled || { ...mine } }; state('sold', soft ? 'gentle' : ''); hide('order', 'money', 'ahead', 'choose'); show('offer');
+  $('item-no').textContent = String(list.indexOf(t) + 1).padStart(3, '0'); $('item-name').textContent = t.text; if (soft) stage.lights(.42); else stage.product('gift'); fill(t.show); words(''); giftOut();
+  after(`Start with this: ${t.show.first}`, soft ? 'I did it' : 'Start my two minutes', soft ? finished : startClock, soft ? 'Later' : 'Already did it', soft ? () => idle(null) : finished); return me;
 }
 
 /* ---- the night shift ---- */
@@ -188,8 +248,9 @@ async function night() {
   step('Woke up and read your list');
   try {
     if (OWNER) { const j = await owner('night'); const e = j.log[0]; if (e?.why) step(`Picked one: ${e.why}`); (e?.steps || []).forEach(step); if (e && !e.steps.length) step(e.result); return; }
-    const mine = list.filter(t => t.status === 'waiting').slice(-8), j = await nightFor(mine), t = mine[j.picked], voices = j.show.mode === 'stop' ? null : voicesFor(j.show);
+    const all = list.filter(t => t.status === 'waiting' && !t.tonight), todo = all.filter(t => !t.show), rest = (todo.length ? todo : all.length ? all : list.filter(t => t.status === 'waiting')).slice(-8), j = await nightFor(rest), t = rest[j.picked], voices = j.show.mode === 'stop' ? null : voicesFor(j.show);
     step(`Picked “${t.text}”: ${j.why}`); for (const x of j.steps) { await wait(still ? 0 : 450); step(x); } for (const c of j.caught || []) step(`What she caught: ${c}`);
+    if (j.show.mode !== 'stop') patch(t.id, () => ({ show: j.show }));
     const li = document.createElement('li'), go = document.createElement('button'); go.type = 'button'; go.className = 'second'; go.textContent = heavy(t) ? 'It is ready. Open it' : 'Your show is ready. Watch it'; go.onclick = () => { unlock(); toTop(); air(t.text, t.id, j.show, voices); }; li.append(go); ol.append(li);
   } catch { step('That did not work this time. Your list is safe; run it again in a moment.'); }
   finally { b.disabled = false; b.textContent = 'Run the night shift now'; }
@@ -236,19 +297,18 @@ const told = new Set(), device = /iPhone|iPad/.test(navigator.userAgent) ? 'ipho
 onOutcome(outcome => { if (told.has(outcome)) return; told.add(outcome); post('/api/sound', { outcome, device }).catch(() => {}); }); // only whether sound played, never what was said
 const flash = (b, t) => { const o = b.dataset.label ||= b.textContent; b.textContent = t; setTimeout(() => { b.textContent = o; }, 1800); };
 const copy = async (b, text) => { try { await navigator.clipboard.writeText(text); flash(b, 'Copied'); } catch { flash(b, 'Select and copy it'); } };
+$('tn-back').onclick = () => idle();
 $('copy').onclick = e => copy(e.target, gift());
 $('send').onclick = e => copy(e.target, `${location.origin}/#sell=${encodeURIComponent(now.show.task)}`);
-const gift = () => `${$('gift-title').textContent}\n\n${$('gift-body').textContent}`;
-$('mail').onclick = () => { location.href = `mailto:?subject=${encodeURIComponent($('gift-title').textContent)}&body=${encodeURIComponent($('gift-body').textContent)}`; }; // opens their own mail app, already filled in
-$('save').onclick = e => { // tomorrow at nine, with the gift inside, in any calendar
-  const at = new Date(); at.setDate(at.getDate() + 1); at.setHours(9, 0, 0, 0); const stamp = d => `${d.getFullYear()}${String(d.getMonth() + 1).padStart(2, '0')}${String(d.getDate()).padStart(2, '0')}T${String(d.getHours()).padStart(2, '0')}${String(d.getMinutes()).padStart(2, '0')}00`, safe = t => t.replace(/[\\;,]/g, '\\$&').replace(/\n/g, '\\n');
-  const fold = l => { const out = []; let part = '', size = 0; for (const c of l) { const n = new TextEncoder().encode(c).length; if (size + n > 73) { out.push(part); part = ' '; size = 1; } part += c; size += n; } return [...out, part].join('\r\n'); };
-  const file = ['BEGIN:VCALENDAR', 'VERSION:2.0', 'PRODID:-//But Wait//EN', 'BEGIN:VEVENT', `UID:${newId()}@butwait`, `DTSTAMP:${new Date().toISOString().replace(/[-:]|\.\d+/g, '')}`, `DTSTART:${stamp(at)}`, `DTEND:${stamp(new Date(+at + now.show.minutes * 60000))}`, fold(`SUMMARY:${safe(now.show.task)}`), fold(`DESCRIPTION:${safe(gift())}`), 'BEGIN:VALARM', 'ACTION:DISPLAY', 'DESCRIPTION:But Wait', 'TRIGGER:PT0M', 'END:VALARM', 'END:VEVENT', 'END:VCALENDAR', ''].join('\r\n');
-  const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([file], { type: 'text/calendar' })); a.download = 'but-wait.ics'; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 5000); flash(e.target, 'Tomorrow at nine');
-};
+const giftBody = () => giftText(now.show.gift.body, now.filled), gift = () => `${now.show.gift.title}\n\n${giftBody()}`;
+$('mail').onclick = () => { location.href = `mailto:?subject=${encodeURIComponent($('gift-title').textContent)}&body=${encodeURIComponent(giftBody())}`; }; // opens their own mail app, already filled in
+$('save').onclick = e => { saveEvent({ title: now.show.task, text: gift(), minutes: now.show.minutes }); flash(e.target, 'Tomorrow at nine'); };
 
 /* ---- start ---- */
-knock(); drawList(); nights(); lastNight(); if (OWNER || location.hash || !reopen()) idle(); import('/house/show.js').catch(() => {}); import('/house/choose.js').catch(() => {});
+knock(); drawList(); nights(); lastNight(); 
+const invited = /^#tonight=([\w-]{22})$/.exec(location.hash)?.[1]; if (invited && !OWNER) openTonight(invited); else if (OWNER || location.hash || !reopen()) { const h = location.hash; idle(); if (h.startsWith('#sell=')) history.replaceState(null, '', h); } if (!invited && !OWNER) morning();
+addEventListener('hashchange', () => { const k = /^#tonight=([\w-]{22})$/.exec(location.hash)?.[1]; if (k) openTonight(k); });
+ import('/house/show.js').catch(() => {}); import('/house/choose.js').catch(() => {});
 if (location.hash.startsWith('#sell=')) { try { $('task').value = decodeURIComponent(location.hash.slice(6)).slice(0, 300); words(LINES.dare[0]); [...$('words').children].forEach(s => s.classList.add('on')); } catch { /* damaged link: an empty form is fine */ } }
 if (!still) { const lenis = new window.Lenis({ autoRaf: false, prevent: n => n.closest?.('#gift-body,.panel') }); gsap.ticker.add(t => lenis.raf(t * 1000)); gsap.ticker.lagSmoothing(0); }
 if (OWNER) { $('lineup-note').textContent = "This list lives on your Sprite. Justine works on one item every night at two."; document.querySelector('#order .hint').textContent = "Three real things is a good start: a form, a message you owe someone, a job around the house. I do one a night, and the show is waiting here in the morning."; $('ideas').hidden = true; $('empty').textContent = 'Nothing here yet. Type your first one at the top.'; document.querySelector('#order .big').textContent = 'Put it on the list';

@@ -87,7 +87,7 @@ export function race(writers, { check = () => {}, headStart = HEAD_START } = {})
 const inOrder = all => [...all.filter(([by]) => !resting(by)), ...all.filter(([by]) => resting(by))];
 export const ask = (system, prompt, schema, { ms = 6000, check } = {}) => race(inOrder(WRITERS).map(([by, fn]) => [by, () => fn(system, prompt, schema, ms)]), { check });
 export const writer = (task, skips, last) => ask(SYSTEM, userPrompt(task, skips, last), SCHEMA, { check: raw => validate(raw, triage(task), task) });
-export const answer = (task, excuse, each) => ask(HAGGLE_SYSTEM, hagglePrompt(task, excuse, each), HAGGLE_SCHEMA, { ms: 5000 });
+export const answer = (task, excuse, each, held) => ask(HAGGLE_SYSTEM, hagglePrompt(task, excuse, each, held), HAGGLE_SCHEMA, { ms: 5000 });
 
 // What the caller said, as words. The sound itself is passed on and dropped: nothing is kept here.
 export async function hear(sound, type) {

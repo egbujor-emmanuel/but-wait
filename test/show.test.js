@@ -43,3 +43,17 @@ test('validate strips a doubled catchphrase', () => { const s = validate({ mode:
 test('the testimonial may say what the customer did, because the customer did do it', () => { const s = validate({ lang: 'en', mode: 'show', minutes: 9, prop: 'box', retail: 'a small knot in the stomach', pitch: 'It has sat there since spring. It would like to go.', but: "I've already written the letter.", said: 'I sent the envelope, and then I had a biscuit.', gift: { title: 'Your letter', body: 'Dear [name],\nHere is the form you asked me for in spring.\nThanks' }, first: 'Open the drawer.' }, 'show', 'post the form'); assert.equal(s.said, 'I sent the envelope, and then I had a biscuit.'); });
 test('when every writer fails, the reason for each one is kept', async () => { await assert.rejects(race([['a', async () => { throw new Error('slow'); }], ['b', async () => '']]), /a: slow; b: b said nothing/); });
 test('she never promises that one click does it', () => { assert.equal(trim('Those statements pile up like unopened post. One click clears the tally.'), 'Those statements pile up like unopened post.'); });
+
+import { known, cheaper } from '../server/show.js'; import { scrub } from '../server/safety.js'; import { giftText } from '../public/gift.js'; import { houseShow } from '../server/house.js';
+test('opening hours, laws and prices she could not know are taken out of the gift', () => {
+  assert.equal(known('1. Ring them. They open at 8am. Ask for Tuesday.\n2. By law they must reply.\n3. Write it down.'), '1. Ring them. Ask for Tuesday.\n3. Write it down.');
+  assert.equal(known('It opens at 9.', 'post office opens at 9, send the parcel'), 'It opens at 9.'); assert.equal(known('Please reply within 14 days.'), 'Please reply within 14 days.');
+});
+test('true sentences about the viewer stay', () => { for (const x of ['You booked the table and then cancelled it.', 'I found the hardest part for you.', "I've written the reply to the email you sent."]) assert.equal(honest(x, 'T'), x); assert.notEqual(honest("I've drafted the email and sent it.", 'T'), "I've drafted the email and sent it."); });
+test('there are three rounds of haggling whenever the price allows it, and the last word is hers', async () => {
+  for (const start of [30, 7, 4, 3]) { let e = start; for (const r of [1, 2, 3]) { const n = cheaper(e, r); assert.ok(n < e || n === 1, `${start} round ${r}`); e = n; } }
+  const h = await makeHaggle({ task: 'laundry', excuse: 'no', each: 1, round: 2 }); assert.equal(h.payments.minutes, 1); assert.ok(h.line && h.first);
+});
+test('an order number becomes a blank for a number, not for a phone number', () => { assert.equal(scrub('Quote order number 1234567890 please'), 'Quote order number [number] please'); assert.equal(scrub('order 1234567890', 'return order 1234567890'), 'order 1234567890'); });
+test('what the viewer types into the gift is what gets copied', () => assert.equal(giftText('Hi [name], it is [your name].\n[ ] Post it\n[day]', { name: 'Jo', 'your name': ' Sam ' }), 'Hi Jo, it is Sam.\n[ ] Post it\n[day]'));
+test('the shelf knows a bereavement from a chore, and uses the words it was given', () => { assert.equal(houseShow("plan my mum's funeral", { mode: 'gentle' }).reel, 'grief'); assert.match(houseShow('email the landlord about the broken boiler').gift.body, /writing about the broken boiler/); });

@@ -59,3 +59,24 @@ test('one person cannot use up the day for everyone', async () => {
 test('strange requests get a plain answer', async () => { for (const b of ['null', '[]', '"x"']) assert.equal((await post('/api/pitch', b)).status, 400); assert.equal((await post('/api/pitch', { task: { toString: 1 } })).status, 200); assert.equal((await fetch(`${base}/api/owner`, { headers: { cookie: 'owner=%' } })).status, 401); assert.equal((await fetch(`${base}/api/call`, { method: 'POST', headers: { 'content-type': 'text/plain' }, body: 'x' })).status, 400); assert.deepEqual(await (await fetch(`${base}/api/call`, { method: 'POST', headers: { 'content-type': 'audio/webm' }, body: Buffer.alloc(900) })).json(), { text: '' }); });
 test('pages are sent compressed', async () => { const r = await fetch(`${base}/app.js`); assert.equal(r.headers.get('content-encoding'), 'gzip'); assert.match(await r.text(), /makeStage/); });
 test('haggling over the wire works with every service off', async () => { const h = await (await post('/api/haggle', { task: 'laundry', excuse: 'too tired', each: 7, round: 1 })).json(); assert.equal(h.payments.minutes, 3); assert.ok(h.line); assert.equal((await (await post('/api/haggle', { task: 'laundry', excuse: 'I want to die', each: 7, round: 1 })).json()).mode, 'stop'); });
+
+const mkShow = b => ({ mode: 'show', lang: 'en', minutes: 9, prop: 'box', retail: 'a cold cup of tea', pitch: 'It has waited all week.', but: "I've already written the list.", said: 'I did it before lunch.', first: 'Stand up.', gift: { title: 'The list', body: b } });
+const onDisk = () => readdirSync(dir, { recursive: true, withFileTypes: true }).filter(f => f.isFile()).map(f => readFileSync(join(f.parentPath, f.name), 'latin1')).join('');
+const put = (task, ip = '7.0.0.1') => post('/api/tonight', { task }, { 'fly-client-ip': ip }), at = (act, key) => post('/api/tonight/' + act, { key }, { 'fly-client-ip': '7.0.0.1' });
+test('a task left overnight: she works on it by herself, tries again after a no, and forgets it when told', async () => {
+  const { key } = await (await put('polish the walrus-trophy')).json(); assert.match(key, /^[\w-]{22}$/); assert.ok(!onDisk().includes(key), 'the key itself is never stored');
+  assert.equal((await (await at('look', key)).json()).show, null);
+  const seen = [], deps = { write: async (t, skips, last) => { seen.push([t, skips, last]); return { raw: mkShow('Rub it with [a cloth] until you can see your face in it.'), by: 'gemini' }; }, askAi: async () => ({ raw: '{"ok":true,"problems":[]}', by: 'gemini' }) };
+  const e = await nightShift({ deps }); assert.ok(e.left >= 1); assert.ok(e.steps.some(x => /visitor/.test(x))); assert.ok(!JSON.stringify(e).includes('walrus'), 'the log never names it');
+  let g = await (await at('look', key)).json(); assert.equal(g.how, 'night'); assert.match(g.show.gift.body, /cloth/); assert.ok(g.steps.length && g.made);
+  g = await (await at('skip', key)).json(); assert.equal(g.show, null); assert.equal(g.skips, 1); await nightShift({ deps }); assert.deepEqual(seen.filter(x => /walrus/.test(x[0])).at(-1), ['polish the walrus-trophy', 1, 'It has waited all week.']);
+  await at('forget', key); assert.equal((await at('look', key)).status, 404); assert.ok(!onDisk().includes('walrus-trophy'), 'forgotten means gone from the disk');
+});
+test('a left task can be worked on at once, opens only with its key, and is gone after seven days', async () => {
+  const guests = await import('../server/guests.js'), { key } = await (await put('sort the button jar')).json(); const g = await (await at('wake', key)).json(); assert.equal(g.how, 'woken'); assert.ok(g.show.gift.body);
+  for (const k of ['A'.repeat(22), '', null, { a: 1 }]) assert.equal((await at('look', k)).status, 404); const real = Date.now; Date.now = () => real() + 8 * 864e5; try { assert.equal(await guests.find(key), null); await guests.waiting(); } finally { Date.now = real; } assert.ok(!onDisk().includes('button jar'));
+});
+test('a crisis is never put in the queue, and one person cannot fill it', async () => { const s = await (await put('I want to end my life', '7.0.0.2')).json(); assert.equal(s.mode, 'stop'); assert.ok(!s.key); const all = []; for (let i = 0; i < 6; i++) all.push((await put('chore ' + i, '7.0.0.3')).status); assert.ok(all.includes(429)); });
+test('a hard thing is never picked while something lighter waits', () => { const n = 1e12, t = (id, text, days = 0) => ({ id, text, added: n - days * 864e5, skips: 0, status: 'waiting' });
+  assert.equal(choose([t(1, "plan my mum's funeral", 9), t(2, 'clean the fridge')], n).task.id, 2); assert.equal(choose([t(1, "plan my mum's funeral")], n).task.id, 1);
+  const p = choose([t(1, 'sort the socks'), t(2, 'renew my passport'), t(3, 'reply to Jo')], n); assert.equal(p.task.id, 2); assert.match(p.why, /official/); });

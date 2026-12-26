@@ -7,6 +7,7 @@ import { audio } from './voice.js';
 import { parts, voiceFor, LINES } from './lines.js';
 import { choose } from './choose.js';
 import { openTask } from './open.js';
+import * as guests from './guests.js';
 const DAY = 86_400_000, SHELF = 3, STALE = 2 * DAY - DAY / 12; // at most three shows waiting; two nights on the shelf is a no
 
 const CHECK = `You check a free gift before it goes on air: a draft, script or checklist meant to save someone time on their task. List problems only if they are real: an invented fact, name, number, price, link or law; something useless, obvious or off-task; missing brackets around an unknown. Each problem is one short plain sentence. JSON: {"ok":true|false,"problems":["..."]}`;
@@ -41,6 +42,17 @@ async function openShow(started, trigger, deps) {
   await store.setEpisode({ at: started, trigger, task, show, caught, steps }); return task;
 }
 
+// The tasks visitors left with her. The automation gives her ten minutes, so she stops starting new ones after seven; the rest go first tomorrow.
+const LEFT_MOST = 25, LEFT_TIME = 420_000;
+async function leftWithHer(started, deps) {
+  let made = 0;
+  for (const g of (await guests.waiting()).slice(0, LEFT_MOST)) {
+    if (Date.now() - started > LEFT_TIME) break;
+    try { await guests.finish(g.h, g.skips, await prepare(g.task, g.skips, { ...deps, last: g.last }), 'night'); made++; } catch (e) { console.warn('a left task failed:', e.message); }
+  }
+  return made;
+}
+
 export async function nightShift({ force = false, now = Date.now(), trigger = 'schedule', open = trigger === 'schedule', deps = {} } = {}) {
   const started = Date.now(), state = await store.expire(now, STALE), ready = state.tasks.filter(t => t.status === 'waiting' && t.show).length;
   const pick = ready >= SHELF && !force ? null : choose(state.tasks, now), steps = [];
@@ -54,7 +66,9 @@ export async function nightShift({ force = false, now = Date.now(), trigger = 's
   }
   const aired = open ? await openShow(started, trigger, deps).catch(e => { console.warn('open show failed:', e.message); return null; }) : null;
   if (aired) steps.push(`Made the open show: “${aired}”`);
-  const entry = { at: started, trigger, result, why, by, steps, ms: Date.now() - started };
+  const left = trigger === 'schedule' ? await leftWithHer(started, deps).catch(e => { console.warn('left tasks failed:', e.message); return 0; }) : 0;
+  if (left) steps.push(`Worked on ${left === 1 ? 'one task a visitor' : `${left} tasks visitors`} left with her`);
+  const entry = { at: started, trigger, result, why, by, steps, left, ms: Date.now() - started };
   await store.log(entry);
   return entry;
 }

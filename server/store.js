@@ -4,35 +4,40 @@ import { randomUUID, randomBytes, timingSafeEqual, createHash } from 'node:crypt
 import { join } from 'node:path';
 import { cleanTask } from './show.js';
 const dir = () => process.env.DATA_DIR || 'data';
-const path = () => join(dir(), 'owner.json');
 const EMPTY = { tasks: [], log: [] }, LOCK_STALE = 10_000, LOCK_PATIENCE = 15_000;
-let chain = Promise.resolve();
-
 const load = async f => { try { return JSON.parse(await readFile(f, 'utf8')); } catch (e) { return e.code === 'ENOENT' ? null : Promise.reject(e); } };
-export async function read() { // if the file is ever damaged, the last good copy takes over
-  try { return await load(path()) ?? EMPTY; } catch (e) { const old = await load(path() + '.bak'); if (old) { console.error('list damaged, using the last good copy:', e.message); return old; } throw e; }
-}
-async function write(state) {
-  const part = `${path()}.${process.pid}-${randomUUID()}.part`;
-  await writeFile(part, JSON.stringify(state, null, 1), { mode: 0o600 });
-  if (await load(path()).catch(() => null)) await copyFile(path(), path() + '.bak');
-  for (let i = 0; ; i++) try { await rename(part, path()); return state; } catch (e) { if (i > 20 || !['EPERM', 'EACCES', 'EBUSY'].includes(e.code)) throw e; await new Promise(r => setTimeout(r, 15)); } // Windows says no while someone is reading
-}
-async function locked(fn) { // a folder can only be made once, which makes it a lock both programs respect
-  await mkdir(dir(), { recursive: true }); const lock = path() + '.lock', give = Date.now() + LOCK_PATIENCE;
-  for (;;) {
-    try { await mkdir(lock); break; }
-    catch (e) {
-      if (!['EEXIST', 'EPERM', 'EACCES'].includes(e.code)) throw e;
-      const age = await stat(lock).then(s => Date.now() - s.mtimeMs, () => 0);
-      if (age > LOCK_STALE) await rmdir(lock).catch(() => {}); // its owner stopped half way
-      if (Date.now() > give) throw new Error('the list is busy');
-      await new Promise(r => setTimeout(r, 8 + Math.random() * 20));
-    }
+
+/** One file on the disk that two programs can read and change safely. */
+export function shelf(file, empty, { backup = true } = {}) {
+  const path = () => join(dir(), file); let chain = Promise.resolve();
+  async function read() { // if the file is ever damaged, the last good copy takes over
+    try { return await load(path()) ?? empty; } catch (e) { const old = backup ? await load(path() + '.bak') : empty; if (old) { console.error(`${file} damaged, using the last good copy:`, e.message); return old; } throw e; }
   }
-  try { return await fn(); } finally { await rmdir(lock).catch(() => {}); }
+  async function write(state) {
+    const part = `${path()}.${process.pid}-${randomUUID()}.part`;
+    await writeFile(part, JSON.stringify(state, null, 1), { mode: 0o600 });
+    if (backup && await load(path()).catch(() => null)) await copyFile(path(), path() + '.bak');
+    for (let i = 0; ; i++) try { await rename(part, path()); return state; } catch (e) { if (i > 20 || !['EPERM', 'EACCES', 'EBUSY'].includes(e.code)) throw e; await new Promise(r => setTimeout(r, 15)); } // Windows says no while someone is reading
+  }
+  async function locked(fn) { // a folder can only be made once, which makes it a lock both programs respect
+    await mkdir(dir(), { recursive: true }); const lock = path() + '.lock', give = Date.now() + LOCK_PATIENCE;
+    for (;;) {
+      try { await mkdir(lock); break; }
+      catch (e) {
+        if (!['EEXIST', 'EPERM', 'EACCES'].includes(e.code)) throw e;
+        const age = await stat(lock).then(s => Date.now() - s.mtimeMs, () => 0);
+        if (age > LOCK_STALE) await rmdir(lock).catch(() => {}); // its owner stopped half way
+        if (Date.now() > give) throw new Error('the list is busy');
+        await new Promise(r => setTimeout(r, 8 + Math.random() * 20));
+      }
+    }
+    try { return await fn(); } finally { await rmdir(lock).catch(() => {}); }
+  }
+  const update = fn => { const p = chain.then(() => locked(async () => write(fn(await read())))); chain = p.catch(() => {}); return p; };
+  return { read, update };
 }
-export function update(fn) { const p = chain.then(() => locked(async () => write(fn(await read())))); chain = p.catch(() => {}); return p; }
+const owner = shelf('owner.json', EMPTY);
+export const { read, update } = owner;
 
 export const add = text => { const t = cleanTask(text); if (!t) throw new Error('empty task'); return update(s => ({ ...s, tasks: [...s.tasks, { id: randomUUID(), text: t, added: Date.now(), skips: 0, status: 'waiting', show: null }] })); };
 const change = (id, f) => update(s => ({ ...s, tasks: s.tasks.map(t => t.id === id ? f(t) : t) }));

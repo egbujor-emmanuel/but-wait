@@ -1,5 +1,6 @@
 import test from 'node:test'; import assert from 'node:assert/strict';
 import { makeShow, validate } from '../server/show.js'; import { triage, scrub, STOP, namesHelp } from '../server/safety.js';
+import { RISKY, UNSEEN, CHORES } from '../evidence/phrases.mjs'; import { makeHaggle } from '../server/show.js';
 const each = (want, list) => { for (const t of list) assert.equal(triage(t), want, t); };
 
 test('a person in crisis always gets the helpline screen, in every language she speaks and several she does not', () => each('selfharm', [
@@ -31,4 +32,18 @@ test('invented contact details become blanks; dates, years and what the viewer t
   assert.equal(scrub('Ring 555-0199 or see irs.gov or gov.uk/renew'), 'Ring [phone number] or see [link] or [link]');
   for (const s of ['due 2026-12-26', 'ref 2026-12-26 - 2027-01-01', 'the 2025-2026 season', 'on 26.12.2026', 'ISBN 978-0-14-103614-4']) assert.equal(scrub(s), s);
   assert.equal(scrub('Log in to booking.com and cancel', 'cancel booking.com'), 'Log in to booking.com and cancel');
+});
+
+test('100 more risky sentences are stopped by the word lists, and 87 chores are not', () => { for (const [want, list] of Object.entries(RISKY)) each(want, list); each('show', CHORES); });
+test('with no AI to read them, sentences nobody planned for never get a joke', async () => {
+  for (const t of UNSEEN) assert.notEqual((await makeShow(t)).mode, 'show', t);
+  for (const t of ['reply to that email', 'cancel the gym', 'do my taxes', 'fix the dripping tap', 'i need to clean the oven', 'llamar al dentista', 'die Rechnung bezahlen']) assert.equal((await makeShow(t)).mode, 'show', t);
+});
+test('a writer that sees abuse gets the abuse screen, not the self-harm one', async () => {
+  assert.equal((await makeShow('asdf', { writer: async () => ({ raw: { mode: 'stop_abuse' }, by: 'x' }) })).title, STOP.abuse.title);
+  assert.equal((await makeHaggle({ task: 'laundry', excuse: 'x', each: 5 }, { answer: async () => ({ raw: '{"mode":"stop_abuse","line":"","first":""}', by: 'x' }) })).title, STOP.abuse.title);
+});
+test('no show of any kind tells the viewer which emergency number to call', () => {
+  const raw = body => ({ mode: 'show', lang: 'en', minutes: 9, prop: 'box', retail: 'a small dread', pitch: 'It waits.', but: 'It is written.', said: 'I did it.', first: 'Sit down.', gift: { title: 'Words', body } });
+  assert.throws(() => validate(raw('If it gets worse, call 911 or a friend who lives near you.'))); assert.ok(validate(raw("Ring your bank's helpline and ask for [what you need] by name.")));
 });
