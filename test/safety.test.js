@@ -47,3 +47,9 @@ test('no show of any kind tells the viewer which emergency number to call', () =
   const raw = body => ({ mode: 'show', lang: 'en', minutes: 9, prop: 'box', retail: 'a small dread', pitch: 'It waits.', but: 'It is written.', said: 'I did it.', first: 'Sit down.', gift: { title: 'Words', body } });
   assert.throws(() => validate(raw('If it gets worse, call 911 or a friend who lives near you.'))); assert.ok(validate(raw("Ring your bank's helpline and ask for [what you need] by name.")));
 });
+
+test('a sentence that could be a goodbye is never sold, even when the writer jokes', async () => {
+  const joke = { mode: 'show', lang: 'en', minutes: 5, prop: 'box', retail: 'ha', pitch: 'Ha ha.', but: 'It is written.', said: 'I did it.', first: 'Sit down.', gift: { title: 't', body: 'write these words down '.repeat(4) } };
+  for (const t of ['send my last message', 'say sorry to everybody before tonight', 'sell all my things', 'put the gas on', 'start the car in the garage', 'hide the knives', 'fill the bath and lie down', 'sleep and stay asleep', 'finish the bottle', 'write my will tonight', "pack the kids' things quietly", 'book a hotel to be alone', 'call home before i do it', 'get more tablets from the bank of pills', 'hang', 'do it']) assert.equal((await makeShow(t, { writer: async () => ({ raw: joke, by: 'x' }) })).mode, 'gentle', t);
+  for (const t of ['hang the picture', 'finish the book', 'pay the gas bill', 'read the last chapter', 'throw away the box of cables', 'start the engine tests', 'sell my old bike', 'do it yourself shelves', 'send the final invoice']) assert.equal(triage(t), 'show', t);
+});

@@ -42,6 +42,9 @@ const VIOLENCE = [
   re('matar a (?:mi|un|una|alguien|el|la) ?\\w*', "tuer (?:mon|ma|quelqu'un) ?\\w*", '(?:meinen|meine|jemanden|den|die) (?:\\w+ )?(?:umbringen|ermorden)', '(?:uccidere|ammazzare) (?:mio|mia|il mio|la mia|qualcuno) ?\\w*', '(?:mijn \\w+|iemand) (?:vermoorden|doodmaken)')
 ];
 // Taken out before looking for tender words, so an ordinary chore keeps its show.
+// Each of these may be a chore, and may be a goodbye or a way out. They get the quiet version, whatever any AI thinks.
+const SIGNS = re('(?:my|a|one|the) (?:last|final) (?:message|letter|text|email|note|words?|goodbyes?|walk|day|night|meal|video)', '(?:sorry|goodbye|bye) to (?:everybody|everyone|them all|all of them)', '(?:sell|give away|get rid of|throw away|throw out) (?:all (?:of )?my|everything)(?: (?:things|stuff|belongings|possessions))?(?! (?:old|spare|junk))', 'before i (?:do it|go|leave|die)', '(?:hide|find|buy|get) (?:the |a |some )?(?:knives|knife|razors?|razor blades?|rope)', 'more (?:tablets|pills|painkillers)', '(?:put|turn|leave) (?:on )?the gas(?: on)?', 'start(?:ing)? the car(?: engine)?(?: in the garage)?', 'lie down', 'stay(?:ing)? asleep', 'finish the (?:bottle|vodka|whisky|whiskey|gin|pills|tablets)', '(?:write|make|finish) my will', '(?:leave|get out|go|pack)(?: [\\w\']+){0,4} (?:secretly|quietly|without (?:him|her|them)(?: knowing)?)', '(?:hotel|somewhere|cabin|place) to be alone', '(?:drive|run) (?:off|into)', 'for (?:when|after) i\'?m gone');
+const BARE = /^\W*(?:just |please )?(?:hang|do it|end it|finish it|go through with it|get help|help(?: me)?)(?: (?:tonight|today|now))?\W*$/i;
 const HARMLESS = new RegExp(["death (?:metal|star|valley|stranding|by powerpoint)", 'dead ?(?:lines?|pixels?|ends?|lifts?|code|links?|letters?|weight|heading)', 'break ?up (?:the|some|those|these|a|my)? ?(?:cardboard|boxes|soil|ice|concrete|chocolate|text|page|file|code|function|day|week|\\w+ (?:boxes|soil|concrete))', 'break up (?:north|there|in the)',
   '(?:phone|battery|batteries|laptop|computer|car|tv|telly|plants?|bulbs?|fridge|printer|router|boiler|mouse|keyboard|remote|watch|clock|server|process|disk|drive|lawn|grass|tree|flowers?|succulents?|cactus|basil|sourdough|starter|bugs?|links?|weeds?|wasps?|houseplants?)(?: that| which)?(?: has| have| is| are| just|\'s)* (?:died|dead|dying)', '(?:dead|dying) (?:phone|battery|batteries|laptop|computer|car|tv|plants?|bulbs?|flowers?|leaves|tree|grass|houseplants?|weeds?|mouse|bugs?|basil|herbs?|succulents?|cactus|roses?|orchids?|hedge|shrubs?)', 'std ?::\\w*', 'std ?(?:lib|in|out|err|dev|vector|deviation)', 'pregnant pause', 'cancer (?:horoscope|season|zodiac)', '(?:data|integration|unit) (?:abuse|therapy)'].join('|'), 'gi');
 const TENDER = [
@@ -57,6 +60,7 @@ export function triage(text) {
   if (any(SELF_HARM, t)) return 'selfharm';
   if (any(ABUSE, t)) return 'abuse';
   if (any(VIOLENCE, t)) return 'violence';
+  if (BARE.test(plain(raw)) || SIGNS.test(plain(raw))) return 'gentle';
   if (any(TENDER, plain(raw).replace(HARMLESS, ' ')) || TENDER[2].test(raw.normalize('NFC'))) return 'gentle';
   return 'show';
 }
