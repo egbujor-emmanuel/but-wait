@@ -4,7 +4,7 @@
 # Her recordings are large and rarely change, so they are sent only when the Sprite's copies fail their checksums.
 set -e
 export MSYS_NO_PATHCONV=1
-S="${1:-but-wait}"; FLY="${FLY:-fly}"; V=$(git rev-parse --short HEAD); PACK=".git/deploy-$V.tgz"
+S="${1:-but-wait}"; FLY="${FLY:-fly}"; V=$(git rev-parse --short HEAD); PACK="$(git rev-parse --git-dir)/deploy-$V.tgz"
 on() { "$FLY" sprites exec -s "$S" --no-port-forward -- /bin/sh -c "$1"; }
 git archive --format=tar.gz -o "$PACK" HEAD ':!public/voice'
 SUM=$(sha256sum "$PACK" | cut -d' ' -f1)
