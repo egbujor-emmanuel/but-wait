@@ -18,7 +18,7 @@ pitch: 2 short spoken sentences, under 40 words, specific to this exact task. No
 said: a testimonial from the viewer themself, next Thursday, after doing it. Under 18 words, deadpan, one small true detail. Do not end with "It was fine."
 first: the first physical action, doable in under two minutes, one sentence.
 prop: the closest of ${PROPS.join(', ')}.
-In "gentle" leave "but" and "said" empty.
+In "gentle" leave "but" and "said" empty, and make pitch two plain, warm sentences a good friend would say out loud: no images, no metaphors, no sales words.
 
 How good segments sound (never reuse their words or shapes):
 Task "hang the picture": pitch "It has leaned against that wall so long that visitors think it's a decision. Four minutes, one nail, and it goes up where a picture goes." but "I've already written the measuring steps, so the first hole is also the last hole." retail "explaining it to every guest" said "I hung it. Then I stood in the hall and looked at it like a museum."
@@ -36,7 +36,7 @@ export const userPrompt = (task, skips = 0, last = '') => `Today is ${today()}.\
 
 // She has only ever written words. Anything else she says she did, or says she was told, is not true, so it does not go on air.
 const DID = new RegExp(`\\b(?:i(?:'ve| have| already|'ve already| have already| just)?|and|then|,) (?:already |just |also |even )?(?:dial+ed|called|phoned|rung|booked|installed|cleared|cleaned|sorted|categori[sz]ed|highlighted|sent|submitted|contacted|emailed|texted|paid|ordered|checked|cancel+ed|scheduled|found|filed|set up|searched|read|measured|scaffolded|bought|practi[sc]ed|researched|reserved)\\b|\\b(?:he enviado|he llamado|he reservado|he pagado|he comprado|he cancelado|me (?:dijiste|contaste)|j'ai (?:deja )?(?:envoye|appele|reserve|paye|achete|annule)|(?:m'as|m'avez) dit|(?:geschickt|gesendet|angerufen|gebucht|bezahlt|gekauft|storniert)|gesagt hast|ho (?:gia )?(?:inviato|chiamato|prenotato|pagato|comprato|annullato)|mi hai detto|(?:verstuurd|verzonden|gebeld|geboekt|betaald|geannuleerd)|verteld hebt)\\b`, 'i');
-const TOLD = /\b(?:you (?:told|gave|mentioned|said|asked)|as you (?:asked|said)|exact (?:amount|date|number|price|figure))\b|(?:prices?|rates?|fares?) (?:is|are) (?:currently|now|at)|at (?:its|their) (?:lowest|cheapest)|lowest price|guarantee|one (?:tap|click) (?:sends|and it)|sends itself/i;
+const TOLD = /\b(?:you (?:told|gave|mentioned|said|asked)|as you (?:asked|said)|exact (?:amount|date|number|price|figure))\b|(?:prices?|rates?|fares?) (?:is|are) (?:currently|now|at)|at (?:its|their) (?:lowest|cheapest)|lowest price|guarantee|\bone (?:tap|click)\b|sends itself/i;
 const WORN = /peace of mind|say goodbye to|are you tired of|\bunlock\b|\breclaim\b|\btransform\b|your journey|it was fine\.?$/i;
 const flat = s => s.normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[’‘]/g, "'");
 const untrue = s => DID.test(flat(s)) || TOLD.test(s);
