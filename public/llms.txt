@@ -12,3 +12,4 @@
 
 - `POST /api/pitch` with `{"task":"book the dentist","skips":0}` returns one complete show.
 - `POST /api/night` with `{"tasks":[{"text":"do my taxes","skips":2,"days":9}]}` runs the night shift on your own list. Nothing is stored.
+- `POST /api/tonight` with `{"task":"sort the button jar"}` leaves one task with her until morning and returns a private `key`. This one is stored, for seven days. `POST /api/tonight/look`, `/wake`, `/skip` and `/forget` take `{"key":"..."}`.
