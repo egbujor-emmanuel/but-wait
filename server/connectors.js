@@ -24,46 +24,38 @@ export async function gateway(provider) {
   if (!looking.has(provider)) looking.set(provider, lookUp(provider).finally(() => looking.delete(provider)));
   return hit ? hit.url : looking.get(provider); // a viewer never waits for a refresh
 }
-export const warmUp = () => Promise.all(['gemini', 'cerebras', 'deepgram', 'box'].map(gateway));
+export const warmUp = () => Promise.all(['gemini', 'deepgram', 'box'].map(gateway));
 
 const rest = new Map(); // provider -> time until which we leave it alone after a refusal
 const resting = p => (rest.get(p) || 0) > Date.now();
-async function call(provider, path, init, ms) {
-  if (resting(provider)) throw new Error(`${provider} is resting`);
+async function call(provider, path, init, ms, key = provider) { // key: what to leave alone after a refusal (Google counts each model separately)
+  if (resting(key)) throw new Error(`${key} is resting`);
   const base = await gateway(provider);
   if (!base) throw new Error(`${provider} not connected`);
   let r;
   try { r = await fetch(base.replace(/\/$/, '') + path, { ...init, signal: AbortSignal.timeout(ms) }); }
-  catch (e) { rest.set(provider, Date.now() + 20_000); throw e; } // slow or unreachable: the next viewers should not wait for it too
+  catch (e) { rest.set(key, Date.now() + 20_000); throw e; } // slow or unreachable: the next viewers should not wait for it too
   if (!r.ok) {
-    if ([401, 402, 403, 429].includes(r.status)) rest.set(provider, Date.now() + (r.status === 429 ? 20_000 : 300_000));
-    throw new Error(`${provider} answered ${r.status}`);
+    if ([401, 402, 403, 429, 503].includes(r.status)) rest.set(key, Date.now() + ([429, 503].includes(r.status) ? 20_000 : 300_000));
+    throw new Error(`${key} answered ${r.status}`);
   }
   return r;
 }
 const json = { 'content-type': 'application/json' };
 
-export const GEMINI_MODEL = process.env.GEMINI_MODEL || 'gemini-flash-lite-latest';
-export const CEREBRAS_MODEL = process.env.CEREBRAS_MODEL || 'gpt-oss-120b';
-
-async function gemini(system, prompt, schema, ms) {
-  const r = await call('gemini', `/v1beta/models/${GEMINI_MODEL}:generateContent`, { method: 'POST', headers: json, body: JSON.stringify({
+// Two writers, each with its own free allowance. If both are out, the house reel plays.
+export const MODELS = (process.env.GEMINI_MODELS || 'gemini-3.1-flash-lite,gemini-3.5-flash-lite').split(',');
+async function gemini(model, system, prompt, schema, ms) {
+  const r = await call('gemini', `/v1beta/models/${model}:generateContent`, { method: 'POST', headers: json, body: JSON.stringify({
     systemInstruction: { parts: [{ text: system }] }, contents: [{ role: 'user', parts: [{ text: prompt }] }],
-    generationConfig: { temperature: 1, maxOutputTokens: 1400, responseMimeType: 'application/json', responseJsonSchema: schema } }) }, ms);
-  return (await r.json()).candidates?.[0]?.content?.parts?.map(p => p.text).join('') || '';
+    generationConfig: { temperature: 1, maxOutputTokens: 1400, responseMimeType: 'application/json', responseJsonSchema: schema } }) }, ms, model);
+  return (await r.json()).candidates?.[0]?.content?.parts?.map(p => p.text || '').join('') || '';
 }
-async function cerebras(system, prompt, _schema, ms) {
-  const r = await call('cerebras', '/v1/chat/completions', { method: 'POST', headers: json, body: JSON.stringify({
-    model: CEREBRAS_MODEL, temperature: 1, max_completion_tokens: 2400, reasoning_effort: 'low', response_format: { type: 'json_object' },
-    messages: [{ role: 'system', content: system + '\nReturn one JSON object only. "gift" is an object with "title" and "body".' }, { role: 'user', content: prompt }] }) }, ms);
-  return (await r.json()).choices?.[0]?.message?.content || '';
-}
-const WRITERS = [['gemini', gemini], ['cerebras', cerebras]];
 
 export async function ask(system, prompt, schema, ms = 4500) {
   let last = new Error('no writer connected');
-  for (const [by, fn] of WRITERS) {
-    try { const raw = await fn(system, prompt, schema, ms); if (raw) return { raw, by }; } catch (e) { last = e; }
+  for (const model of MODELS) {
+    try { const raw = await gemini(model, system, prompt, schema, ms); if (raw) return { raw, by: model }; } catch (e) { last = e; }
   }
   throw last;
 }
@@ -83,6 +75,6 @@ export async function saveToBox(name, text) {
   await call('box', '/2.0/files/content', { method: 'POST', body: form }, 12_000);
 }
 export async function status() {
-  const [g, c, d, b] = await Promise.all(['gemini', 'cerebras', 'deepgram', 'box'].map(async p => Boolean(await gateway(p)) && !resting(p)));
-  return { writer: g ? 'gemini' : c ? 'cerebras' : 'house reel', voice: d ? 'deepgram' : 'words on screen', box: b };
+  const [g, d, b] = await Promise.all(['gemini', 'deepgram', 'box'].map(async p => Boolean(await gateway(p)) && !resting(p)));
+  return { writer: g && MODELS.find(m => !resting(m)) || 'house reel', voice: d ? 'deepgram' : 'words on screen', box: b };
 }

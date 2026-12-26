@@ -42,7 +42,8 @@ async function say(text, voice, alive, opts = {}) {
 }
 function state(s, mode = '') { document.body.dataset.state = s; document.body.dataset.mode = mode; }
 function reset() { run++; hush(); clearInterval(clock); hide('caller', 'gift', 'offer', 'stop', 'after', 'timer'); gsap.set('#sold', { visibility: 'hidden' }); stage.product(null); stage.price(null); stage.gesture(false); stage.frenzy(false); stage.lights(0); stage.mouth(0); return run; }
-function idle(line) { reset(); state('idle'); now = null; show('order'); stage.product('box'); words(line || "Good evening! I sell one thing on this channel, and it's the thing you've been putting off."); [...$('words').children].forEach(s => s.classList.add('on')); }
+const HELLO = OWNER ? "This is your private channel. Tell me something you've really been putting off, and I'll work on it tonight." : "Good evening! I sell one thing on this channel, and it's the thing you've been putting off.";
+function idle(line) { reset(); state('idle'); now = null; show('order'); stage.product('box'); words(line || HELLO); [...$('words').children].forEach(s => s.classList.add('on')); }
 const toTop = () => scrollTo({ top: 0, behavior: 'instant' });
 
 async function getShow(task, skips) {
@@ -146,7 +147,8 @@ $('save').onclick = () => { const a = document.createElement('a'); a.href = URL.
 drawList(); idle(); nights(); import('/house/show.js').catch(() => {});
 if (location.hash.startsWith('#sell=')) { try { $('task').value = decodeURIComponent(location.hash.slice(6)).slice(0, 140); words('A friend sent you this one. Press the big red button when you feel brave.'); [...$('words').children].forEach(s => s.classList.add('on')); } catch { /* damaged link: an empty form is fine */ } }
 if (!still) { const lenis = new window.Lenis({ autoRaf: false, prevent: n => n.closest?.('#gift-body,.panel') }); gsap.ticker.add(t => lenis.raf(t * 1000)); gsap.ticker.lagSmoothing(0); }
-if (OWNER) { $('lineup-note').textContent = "This list lives on your Sprite. Justine works on one item every night at two."; document.querySelector('#order .hint').hidden = $('ideas').hidden = true; document.querySelector('#order .big').textContent = 'Put it on the list';
+if (OWNER) { $('lineup-note').textContent = "This list lives on your Sprite. Justine works on one item every night at two."; document.querySelector('#order .hint').textContent = "Three real things is a good start: a form, a message you owe someone, a job around the house. I do one a night, and the show is waiting here in the morning."; $('ideas').hidden = true; $('empty').textContent = 'Nothing here yet. Type your first one at the top.'; document.querySelector('#order .big').textContent = 'Put it on the list';
   const open = () => owner().then(j => { hide('signin'); const t = j.tasks.find(x => x.show && x.status === 'waiting'); if (t) { idle('I worked last night. Your show is ready.'); hide('order'); show('offer', 'after'); hide('money', 'choose', 'ahead'); $('item-no').textContent = '001'; $('item-name').textContent = t.text; after('Prepared while you were asleep.', 'Watch my show', () => { unlock(); air(t.text, t.id, t.show); }, 'Not now', () => idle()); } });
-  open().catch(e => { if (e.status === 401) show('signin'); });
+  const given = location.hash.startsWith('#key=') && location.hash.slice(5); if (given) history.replaceState(null, '', location.pathname);
+  (given ? post('/api/owner/sign-in', { key: given }) : Promise.resolve()).then(open).catch(e => { if (e.status === 401) show('signin'); });
   document.querySelector('#signin form').onsubmit = e => { e.preventDefault(); post('/api/owner/sign-in', { key: $('key').value }).then(open).catch(x => { $('signin-msg').textContent = x.message; }); }; }
