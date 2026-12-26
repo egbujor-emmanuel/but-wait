@@ -1,17 +1,20 @@
 // All outside calls go through the Sprites gateway. This process never holds a key.
 import { execFile } from 'node:child_process';
 import { promisify } from 'node:util';
-import { SYSTEM, SCHEMA, userPrompt } from './show.js';
+import { SYSTEM, SCHEMA, userPrompt, validate } from './show.js';
 const run = promisify(execFile);
 const TTL = 60_000;
 const cache = new Map();
 
+// Groq has no connector of its own, so it comes through Fly's Custom API connector.
+const FIND = { groq: 'api.groq.com' };
+const fits = (c, provider) => FIND[provider] ? c?.provider === 'custom_api' && JSON.stringify(c).includes(FIND[provider]) : c?.provider === provider;
 async function lookUp(provider) {
   let url = null;
   try {
-    const { stdout } = await run('sprite-env', ['connectors', 'find', provider], { timeout: 8000 });
+    const { stdout } = await run('sprite-env', ['connectors', 'find', FIND[provider] || provider], { timeout: 8000 });
     const j = JSON.parse(stdout);
-    if (j.match === 'connected' && j.connector?.provider === provider) url = j.connector.gateway_base_url;
+    if (j.match === 'connected' && fits(j.connector, provider)) url = j.connector.gateway_base_url;
   } catch { url = cache.get(provider)?.url ?? null; } // not on a Sprite, or the lookup is down: keep what we knew
   cache.set(provider, { url, at: Date.now() });
   return url;
@@ -24,7 +27,7 @@ export async function gateway(provider) {
   if (!looking.has(provider)) looking.set(provider, lookUp(provider).finally(() => looking.delete(provider)));
   return hit ? hit.url : looking.get(provider); // a viewer never waits for a refresh
 }
-export const warmUp = () => Promise.all(['gemini', 'deepgram', 'box'].map(gateway));
+export const warmUp = () => Promise.all(['gemini', 'groq', 'deepgram', 'box'].map(gateway));
 
 const rest = new Map(); // provider -> time until which we leave it alone after a refusal
 const resting = p => (rest.get(p) || 0) > Date.now();
@@ -52,14 +55,31 @@ async function gemini(model, system, prompt, schema, ms) {
   return (await r.json()).candidates?.[0]?.content?.parts?.map(p => p.text || '').join('') || '';
 }
 
-export async function ask(system, prompt, schema, ms = 4500) {
-  let last = new Error('no writer connected');
-  for (const model of MODELS) {
-    try { const raw = await gemini(model, system, prompt, schema, ms); if (raw) return { raw, by: model }; } catch (e) { last = e; }
-  }
-  throw last;
+async function groq(system, prompt, _schema, ms) {
+  const r = await call('groq', '/openai/v1/chat/completions', { method: 'POST', headers: json, body: JSON.stringify({
+    model: 'openai/gpt-oss-120b', temperature: 1, max_completion_tokens: 2400, reasoning_effort: 'low', response_format: { type: 'json_object' },
+    messages: [{ role: 'system', content: system + '\nReturn one JSON object only, with the fields described.' }, { role: 'user', content: prompt }] }) }, ms);
+  return (await r.json()).choices?.[0]?.message?.content || '';
 }
-export const writer = (task, skips) => ask(SYSTEM, userPrompt(task, skips), SCHEMA);
+const WRITERS = [...MODELS.map(m => [m, (...a) => gemini(m, ...a)]), ['groq', groq]];
+const HEAD_START = 2300; // a slow writer gets company: the next one starts, and the first good answer wins
+
+export function race(writers, { check = () => {}, headStart = HEAD_START } = {}) {
+  return new Promise((resolve, reject) => {
+    let next = 0, open = 0, last = new Error('no writer connected'), timer;
+    const start = () => {
+      clearTimeout(timer);
+      if (next >= writers.length) { if (!open) reject(last); return; }
+      const [by, fn] = writers[next++]; open++;
+      timer = setTimeout(start, headStart);
+      Promise.resolve().then(fn).then(raw => { if (!raw) throw new Error(`${by} said nothing`); check(raw); clearTimeout(timer); resolve({ raw, by }); })
+        .catch(e => { last = e; open--; start(); });
+    };
+    start();
+  });
+}
+export const ask = (system, prompt, schema, { ms = 6000, check } = {}) => race(WRITERS.map(([by, fn]) => [by, () => fn(system, prompt, schema, ms)]), { check });
+export const writer = (task, skips) => ask(SYSTEM, userPrompt(task, skips), SCHEMA, { check: validate });
 
 export async function speak(text, voice) {
   const r = await call('deepgram', `/v1/speak?model=${voice}&encoding=mp3`, { method: 'POST', headers: json, body: JSON.stringify({ text }) }, 9000);

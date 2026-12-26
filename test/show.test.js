@@ -15,4 +15,15 @@ test('ordinary uses of scary words still get a show', () => { for (const i of ['
 test('invented contact details become blanks', () => { const s = scrub('Call +1 (555) 010-9999 or a@b.com or https://x.y/z in 2026, 10 to 15 min'); assert.equal(s, 'Call [phone number] or [email address] or [link] in 2026, 10 to 15 min'); });
 test('payments add up to at least the honest time', async () => { const s = await makeShow('laundry'); assert.ok(s.payments.count * s.payments.minutes >= s.minutes); });
 test('a skipped task comes back with a different pitch', async () => { assert.notEqual((await makeShow('laundry')).pitch, (await makeShow('laundry', { skips: 1 })).pitch); });
+test('she only claims what she really did', async () => {
+  const { honest } = await import('../server/show.js');
+  for (const x of ['I have already dialed the area code and practiced my voice.', 'I have already installed the necessary dependencies for you.', "I've cleared your browser cache."]) assert.equal(honest(x, 'Your Script', 'en'), "I've already written it for you: Your Script.");
+  for (const x of ["I've already written the whole call out.", "I've already drafted the email you need to send.", 'I have planned every step, and most of it is waiting.']) assert.equal(honest(x, 'T', 'en'), x);
+});
+test('a slow, broken or silent writer is overtaken by the next one', async () => {
+  const { race } = await import('../server/connectors.js'); const slow = () => new Promise(r => setTimeout(() => r('slow'), 400)), check = x => { if (x === 'bad') throw new Error('bad'); };
+  assert.equal((await race([['a', slow], ['b', () => 'quick']], { headStart: 30 })).by, 'b');
+  assert.equal((await race([['a', () => 'bad'], ['b', () => { throw new Error('503'); }], ['c', () => 'fine']], { check })).by, 'c');
+  await assert.rejects(race([['a', () => 'bad'], ['b', () => '']], { check }));
+});
 test('validate strips a doubled catchphrase', () => { const s = validate({ mode: 'show', minutes: 5, prop: 'nope', retail: 'r', pitch: 'p', but: "But wait, there's more: the email is written.", said: 's', first: 'f', gift: { title: 't', body: 'x'.repeat(60) } }); assert.equal(s.but, 'the email is written.'); assert.equal(s.prop, 'box'); });
