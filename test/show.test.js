@@ -57,3 +57,9 @@ test('there are three rounds of haggling whenever the price allows it, and the l
 test('an order number becomes a blank for a number, not for a phone number', () => { assert.equal(scrub('Quote order number 1234567890 please'), 'Quote order number [number] please'); assert.equal(scrub('order 1234567890', 'return order 1234567890'), 'order 1234567890'); });
 test('what the viewer types into the gift is what gets copied', () => assert.equal(giftText('Hi [name], it is [your name].\n[ ] Post it\n[day]', { name: 'Jo', 'your name': ' Sam ' }), 'Hi Jo, it is Sam.\n[ ] Post it\n[day]'));
 test('the shelf knows a bereavement from a chore, and uses the words it was given', () => { assert.equal(houseShow("plan my mum's funeral", { mode: 'gentle' }).reel, 'grief'); assert.match(houseShow('email the landlord about the broken boiler').gift.body, /writing about the broken boiler/); });
+
+import { liftTip } from '../server/show.js';
+test('advice to the viewer is never left inside a message they will send', () => {
+  assert.deepEqual(liftTip('Hi [name],\nI can do [day].\nBest,\n[your name]\nDo not forget to check the junk folder for their reply.'), { body: 'Hi [name],\nI can do [day].\nBest,\n[your name]', tip: 'Do not forget to check the junk folder for their reply.' });
+  assert.deepEqual(liftTip("Are you free on [day]? Don't forget to mention your pay.", 'Bring the figures.'), { body: 'Are you free on [day]?', tip: 'Bring the figures.' });
+});

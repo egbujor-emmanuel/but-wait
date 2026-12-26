@@ -100,3 +100,4 @@ body[data-state=idle] #words,body[data-state=tonight] #words{min-height:0;paddin
 
 .blank{display:inline-block;width:auto;max-width:100%;height:auto;min-height:28px;padding:1px 6px;margin:1px 0;border:0;border-bottom:3px solid var(--teal);border-radius:3px 3px 0 0;background:#FFE9A8;font:600 16px/1.3 Barlow,system-ui,sans-serif}.blank::placeholder{color:#5F4B68;font-weight:400}.blank:not(:placeholder-shown){background:#D9EFE3}
 #tonight .plain{align-self:flex-start}#tn-steps{padding-left:1.2em;font-size:16px;line-height:1.4}#tn-steps:empty{display:none}#tn-steps li{padding:2px 0}#tn-text{overflow-wrap:anywhere}
+#gift-tip{margin-top:10px;padding-top:9px;border-top:2px solid var(--ink);font:500 18px/1.25 var(--cg)}
