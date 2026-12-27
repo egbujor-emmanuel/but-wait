@@ -80,7 +80,9 @@ flowchart LR
 
 ## She reads it twice
 
-A wrong amount in a letter is worse than a blank. So two models read what you hold up, separately, and code compares them. A figure goes into your gift only if both of them saw it. If they disagree, or if the writer comes up with an amount, a date or a reference number that isn't on the paper, code turns it into a small box that says `check this`. What you decide is never on the paper either, so "are you coming?" is answered with a box, not with a yes.
+A wrong amount in a letter is worse than a blank. So two models read what you hold up, separately, and code compares them. A figure goes into your gift as fact only if both of them saw it. When only one of them answers in time, she says so on screen and asks you to check it against yours. If they disagree, or if the writer comes up with an amount, a date or a reference number that isn't on the paper, code turns it into a small box that says `check this`. What you decide is never on the paper either, so "are you coming?" is answered with a box, not with a yes. Nor does she write that you have already paid.
+
+On 27 December we showed the live readers 12 papers we made up (bills, a rent letter, a dentist's card, a French insurance form, a note in a handwriting font, a build error), each as a flat picture and redrawn to look like a hurried phone photo: tilted, soft and badly lit. All 132 key figures came back right, with none wrong, left out or marked for checking. In 22 of the 24 readings both models answered in time; the median reading took 2.6 seconds. The papers, what is printed on them and every answer are in [`evidence/papers`](evidence/papers) and [`evidence/read-papers-2026-12-27.json`](evidence/read-papers-2026-12-27.json).
 
 Whatever is printed on it is treated as something to read, never as an instruction to her. If it asks for a card, a code or a password in a hurry, the job she gives you is to check that it is real.
 

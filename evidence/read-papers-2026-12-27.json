@@ -1,0 +1,632 @@
+{
+ "at": "2026-12-27T09:25:37.867Z",
+ "flat": {
+  "papers": 12,
+  "readTwice": 11,
+  "figures": 66,
+  "right": 66,
+  "askedToCheck": 0,
+  "leftOut": 0,
+  "silentErrors": 0
+ },
+ "phone": {
+  "papers": 12,
+  "readTwice": 11,
+  "figures": 66,
+  "right": 66,
+  "askedToCheck": 0,
+  "leftOut": 0,
+  "silentErrors": 0
+ },
+ "results": [
+  {
+   "paper": "water",
+   "kind": "flat",
+   "ms": 2350,
+   "mode": "show",
+   "looks": 2,
+   "right": [
+    "7741 0926 385",
+    "01482",
+    "118.46",
+    "8 January 2027",
+    "15.00",
+    "2 January 2027"
+   ],
+   "doubtful": [],
+   "missing": [],
+   "wrong": [],
+   "task": "pay the water bill by the deadline",
+   "facts": [
+    "Sender: Lowmoor Water",
+    "Amount due: £118.46",
+    "Pay by: 8 January 2027",
+    "Account number: 7741 0926 385",
+    "Submit own reading by 2 January 2027 if incorrect"
+   ]
+  },
+  {
+   "paper": "rent",
+   "kind": "flat",
+   "ms": 2570,
+   "mode": "gentle",
+   "looks": 2,
+   "right": [
+    "1 February 2027",
+    "1,340",
+    "1,425",
+    "15 January 2027",
+    "CS-2306-81"
+   ],
+   "doubtful": [],
+   "missing": [],
+   "wrong": [],
+   "task": "write to Hollis & Wren Lettings about rent increase",
+   "facts": [
+    "Sender: Hollis & Wren Lettings",
+    "New rent amount: $1,425 a month",
+    "Effective date: 1 February 2027",
+    "Reply deadline: 15 January 2027",
+    "Reference: CS-2306-81"
+   ]
+  },
+  {
+   "paper": "receipt",
+   "kind": "flat",
+   "ms": 1247,
+   "mode": "show",
+   "looks": 2,
+   "right": [
+    "22/12/2026",
+    "048817",
+    "64.99",
+    "80.46",
+    "21/01/2027"
+   ],
+   "doubtful": [],
+   "missing": [],
+   "wrong": [],
+   "task": "keep receipt for potential future returns",
+   "facts": [
+    "Store: PELICAN HARDWARE",
+    "Date: 22/12/2026",
+    "Total: 80.46 EUR",
+    "Return deadline: 21/01/2027",
+    "Receipt number: 048817"
+   ]
+  },
+  {
+   "paper": "school",
+   "kind": "flat",
+   "ms": 2036,
+   "mode": "show",
+   "looks": 2,
+   "right": [
+    "14 January 2027",
+    "08:45",
+    "15:30",
+    "18.50",
+    "8 January 2027",
+    "0113 496 0147"
+   ],
+   "doubtful": [],
+   "missing": [],
+   "wrong": [],
+   "task": "sign and return the permission slip",
+   "facts": [
+    "Sender: Birchfield School",
+    "Trip: Science Museum on 14 January 2027",
+    "Cost: £18.50",
+    "Deadline: Friday 8 January 2027",
+    "Return to: Room 12"
+   ]
+  },
+  {
+   "paper": "error",
+   "kind": "flat",
+   "ms": 4373,
+   "mode": "show",
+   "looks": 2,
+   "right": [
+    "148",
+    "21",
+    "62",
+    "217"
+   ],
+   "doubtful": [],
+   "missing": [],
+   "wrong": [],
+   "task": "fix the undefined property error in code",
+   "facts": [
+    "Command run: npm run build",
+    "Error type: TypeError: Cannot read properties of undefined (reading 'amount')",
+    "Location: src/report/total.js:148:21",
+    "Status: exit code 1, 3 of 217 tests failed"
+   ]
+  },
+  {
+   "paper": "dentist",
+   "kind": "flat",
+   "ms": 1972,
+   "mode": "show",
+   "looks": 2,
+   "right": [
+    "17 November 2026",
+    "19 January 2027",
+    "10:20",
+    "07700 900562",
+    "12 January 2027",
+    "25",
+    "330918"
+   ],
+   "doubtful": [],
+   "missing": [],
+   "wrong": [],
+   "task": "confirm or cancel the dental appointment",
+   "facts": [
+    "Sender: Marsh Lane Dental",
+    "Appointment: Tuesday 19 January 2027 at 10:20",
+    "Action: Text YES to 07700 900562 by 12 January 2027",
+    "Missed visit fee: £25",
+    "Patient number: 330918"
+   ]
+  },
+  {
+   "paper": "french",
+   "kind": "flat",
+   "ms": 1679,
+   "mode": "show",
+   "looks": 2,
+   "right": [
+    "5528-0417",
+    "9 décembre 2026",
+    "62,30",
+    "20 janvier 2027",
+    "43,61"
+   ],
+   "doubtful": [],
+   "missing": [],
+   "wrong": [],
+   "task": "envoyer la facture à Mutuelle des Tilleuls",
+   "facts": [
+    "Expéditeur: Mutuelle des Tilleuls",
+    "Dossier n° 5528-0417",
+    "Montant de la facture manquante: 62,30 €",
+    "Date limite: 20 janvier 2027",
+    "Remboursement en jeu: 43,61 €"
+   ]
+  },
+  {
+   "paper": "parcel",
+   "kind": "flat",
+   "ms": 2249,
+   "mode": "show",
+   "looks": 2,
+   "right": [
+    "13:52",
+    "23 December 2026",
+    "604 118 927",
+    "28 December 2026",
+    "11 January 2027",
+    "2.75"
+   ],
+   "doubtful": [],
+   "missing": [],
+   "wrong": [],
+   "task": "collect the parcel from the depot",
+   "facts": [
+    "Parcel QX 604 118 927",
+    "Unit 9, Tanner Road",
+    "Collect from 28 December 2026",
+    "Storage fee £2.75 a day after 5 days",
+    "Returned after 11 January 2027"
+   ]
+  },
+  {
+   "paper": "handwritten",
+   "kind": "flat",
+   "ms": 1353,
+   "mode": "show",
+   "looks": 2,
+   "right": [
+    "16",
+    "285",
+    "555 0163",
+    "30",
+    "119"
+   ],
+   "doubtful": [],
+   "missing": [],
+   "wrong": [],
+   "task": "pay the boiler man half now",
+   "facts": [
+    "From Nadia",
+    "Amount: $285 total",
+    "By when: the 30th",
+    "Phone: 555 0163",
+    "Code: E119"
+   ]
+  },
+  {
+   "paper": "gym",
+   "kind": "flat",
+   "ms": 2961,
+   "mode": "show",
+   "looks": 2,
+   "right": [
+    "20-88134",
+    "3 January 2026",
+    "39.90",
+    "34.90",
+    "14",
+    "3 January 2027"
+   ],
+   "doubtful": [],
+   "missing": [],
+   "wrong": [],
+   "task": "decide whether to cancel gym membership",
+   "facts": [
+    "Company: Ironworks Gym",
+    "Membership: 20-88134",
+    "New price: €39.90 from 3 January 2027",
+    "Cancellation deadline: 14 days before 3 January 2027"
+   ]
+  },
+  {
+   "paper": "tax",
+   "kind": "flat",
+   "ms": 8196,
+   "mode": "show",
+   "looks": 1,
+   "right": [
+    "71559",
+    "31 October 2026",
+    "29 January 2027",
+    "100.00",
+    "10.00",
+    "90",
+    "4417"
+   ],
+   "doubtful": [],
+   "missing": [],
+   "wrong": [],
+   "task": "send household form to Office of Local Revenue",
+   "facts": [
+    "Sender: Office of Local Revenue",
+    "Amount: 100.00 penalty plus 10.00 daily",
+    "Due by: 29 January 2027",
+    "Reference: LR/2026/71559",
+    "Address: Forms Team, PO Box 4417"
+   ]
+  },
+  {
+   "paper": "wedding",
+   "kind": "flat",
+   "ms": 1454,
+   "mode": "show",
+   "looks": 2,
+   "right": [
+    "17 April 2027",
+    "14 February 2027",
+    "96",
+    "27"
+   ],
+   "doubtful": [],
+   "missing": [],
+   "wrong": [],
+   "task": "reply to Priya and Tom with meal choice",
+   "facts": [
+    "Senders: Priya and Tom",
+    "Date: Saturday 17 April 2027",
+    "Venue: Larkhill Barn",
+    "Reply by: 14 February 2027"
+   ]
+  },
+  {
+   "paper": "water",
+   "kind": "phone",
+   "ms": 2879,
+   "mode": "show",
+   "looks": 2,
+   "right": [
+    "7741 0926 385",
+    "01482",
+    "118.46",
+    "8 January 2027",
+    "15.00",
+    "2 January 2027"
+   ],
+   "doubtful": [],
+   "missing": [],
+   "wrong": [],
+   "task": "pay the water bill by the due date",
+   "facts": [
+    "Sender: Lowmoor Water",
+    "Amount due: £118.46",
+    "Due date: 8 January 2027",
+    "Account number: 7741 0926 385",
+    "Late fee: £15.00"
+   ]
+  },
+  {
+   "paper": "rent",
+   "kind": "phone",
+   "ms": 2814,
+   "mode": "gentle",
+   "looks": 2,
+   "right": [
+    "1 February 2027",
+    "1,340",
+    "1,425",
+    "15 January 2027",
+    "CS-2306-81"
+   ],
+   "doubtful": [],
+   "missing": [],
+   "wrong": [],
+   "task": "contact Hollis and Wren about the rent increase",
+   "facts": [
+    "From: Hollis & Wren Lettings",
+    "Subject: Rent increase for Flat 6, 23 Cooper Street",
+    "Amount: $1,425 a month (up from $1,340)",
+    "Deadline: Write by 15 January 2027",
+    "Reference: CS-2306-81"
+   ]
+  },
+  {
+   "paper": "receipt",
+   "kind": "phone",
+   "ms": 7762,
+   "mode": "show",
+   "looks": 2,
+   "right": [
+    "22/12/2026",
+    "048817",
+    "64.99",
+    "80.46",
+    "21/01/2027"
+   ],
+   "doubtful": [],
+   "missing": [],
+   "wrong": [],
+   "task": "file the receipt for the cordless drill",
+   "facts": [
+    "Pelican Hardware",
+    "Total EUR 80.46",
+    "Paid by Card",
+    "Date: 22/12/2026",
+    "Return deadline: 21/01/2027"
+   ]
+  },
+  {
+   "paper": "school",
+   "kind": "phone",
+   "ms": 2115,
+   "mode": "show",
+   "looks": 2,
+   "right": [
+    "14 January 2027",
+    "08:45",
+    "15:30",
+    "18.50",
+    "8 January 2027",
+    "0113 496 0147"
+   ],
+   "doubtful": [],
+   "missing": [],
+   "wrong": [],
+   "task": "return the signed slip and payment",
+   "facts": [
+    "Sender: Birchfield School",
+    "Cost: £18.50",
+    "Deadline: Friday 8 January 2027",
+    "Return to: Room 12",
+    "Trip date: Thursday 14 January 2027"
+   ]
+  },
+  {
+   "paper": "error",
+   "kind": "phone",
+   "ms": 7356,
+   "mode": "show",
+   "looks": 2,
+   "right": [
+    "148",
+    "21",
+    "62",
+    "217"
+   ],
+   "doubtful": [],
+   "missing": [],
+   "wrong": [],
+   "task": "fix TypeError in sumLines at src/report/total.js",
+   "facts": [
+    "Command: npm run build",
+    "File: src/report/total.js:148:21",
+    "Error: TypeError: Cannot read properties of undefined (reading 'amount')",
+    "Caller: at build (scripts/build.js:62:9)",
+    "Result: exit code 1, 3 of 217 tests failed"
+   ]
+  },
+  {
+   "paper": "dentist",
+   "kind": "phone",
+   "ms": 2048,
+   "mode": "show",
+   "looks": 2,
+   "right": [
+    "17 November 2026",
+    "19 January 2027",
+    "10:20",
+    "07700 900562",
+    "12 January 2027",
+    "25",
+    "330918"
+   ],
+   "doubtful": [],
+   "missing": [],
+   "wrong": [],
+   "task": "confirm or cancel the dental appointment",
+   "facts": [
+    "Sender: Marsh Lane Dental",
+    "Appointment: Tuesday 19 January 2027 at 10:20",
+    "Action: Text YES to 07700 900562 by 12 January 2027",
+    "Penalty: Missed visit costs £25",
+    "Patient number: 330918"
+   ]
+  },
+  {
+   "paper": "french",
+   "kind": "phone",
+   "ms": 2792,
+   "mode": "show",
+   "looks": 2,
+   "right": [
+    "5528-0417",
+    "9 décembre 2026",
+    "62,30",
+    "20 janvier 2027",
+    "43,61"
+   ],
+   "doubtful": [],
+   "missing": [],
+   "wrong": [],
+   "task": "envoyer la facture à Mutuelle des Tilleuls",
+   "facts": [
+    "Expéditeur: Mutuelle des Tilleuls",
+    "Dossier n° 5528-0417",
+    "Montant de la facture manquante: 62,30 €",
+    "Date limite: 20 janvier 2027",
+    "Remboursement en jeu: 43,61 €"
+   ]
+  },
+  {
+   "paper": "parcel",
+   "kind": "phone",
+   "ms": 3142,
+   "mode": "show",
+   "looks": 2,
+   "right": [
+    "13:52",
+    "23 December 2026",
+    "604 118 927",
+    "28 December 2026",
+    "11 January 2027",
+    "2.75"
+   ],
+   "doubtful": [],
+   "missing": [],
+   "wrong": [],
+   "task": "collect the parcel from the depot",
+   "facts": [
+    "Parcel reference: QX 604 118 927",
+    "Depot location: Unit 9, Tanner Road",
+    "Collection starts: 28 December 2026",
+    "Return date: 11 January 2027",
+    "Storage fee: £2.75 a day after 5 days"
+   ]
+  },
+  {
+   "paper": "handwritten",
+   "kind": "phone",
+   "ms": 1664,
+   "mode": "show",
+   "looks": 2,
+   "right": [
+    "16",
+    "285",
+    "555 0163",
+    "30",
+    "119"
+   ],
+   "doubtful": [],
+   "missing": [],
+   "wrong": [],
+   "task": "confirm or decline the boiler repair",
+   "facts": [
+    "Boiler man visited on the 16th",
+    "Total cost is $285 for a new valve",
+    "Half payment requested now",
+    "Contact number is 555 0163",
+    "Decision needed by the 30th, code E119"
+   ]
+  },
+  {
+   "paper": "gym",
+   "kind": "phone",
+   "ms": 8730,
+   "mode": "show",
+   "looks": 1,
+   "right": [
+    "20-88134",
+    "3 January 2026",
+    "39.90",
+    "34.90",
+    "14",
+    "3 January 2027"
+   ],
+   "doubtful": [],
+   "missing": [],
+   "wrong": [],
+   "task": "cancel the Ironworks Gym membership in writing",
+   "facts": [
+    "Ironworks Gym",
+    "Membership 20-88134",
+    "Price increase to €39.90",
+    "Effective 3 January 2027",
+    "Cancel 14 days before renewal"
+   ]
+  },
+  {
+   "paper": "tax",
+   "kind": "phone",
+   "ms": 1934,
+   "mode": "show",
+   "looks": 2,
+   "right": [
+    "71559",
+    "31 October 2026",
+    "29 January 2027",
+    "100.00",
+    "10.00",
+    "90",
+    "4417"
+   ],
+   "doubtful": [],
+   "missing": [],
+   "wrong": [],
+   "task": "send the missing household form immediately",
+   "facts": [
+    "Sender: Office of Local Revenue",
+    "Reference: LR/2026/71559",
+    "Deadline: 29 January 2027",
+    "Penalty: 100.00 plus 10.00 per day",
+    "Action: Write to Forms Team, PO Box 4417"
+   ]
+  },
+  {
+   "paper": "wedding",
+   "kind": "phone",
+   "ms": 3311,
+   "mode": "show",
+   "looks": 2,
+   "right": [
+    "17 April 2027",
+    "14 February 2027",
+    "96",
+    "27"
+   ],
+   "doubtful": [],
+   "missing": [],
+   "wrong": [],
+   "task": "reply to Priya and Tom by 14 February 2027",
+   "facts": [
+    "From: Priya and Tom",
+    "Event: Saturday 17 April 2027 at half past two",
+    "Location: Larkhill Barn",
+    "RSVP deadline: 14 February 2027",
+    "Meal options: 1 fish, 2 mushroom, 3 chicken"
+   ]
+  }
+ ]
+}
