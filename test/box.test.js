@@ -146,13 +146,48 @@ test('a Box that will not open does not cost her the night', async () => {
   await store.add('defrost the freezer');
   const broken = {
     incoming: async () => {
-      throw new Error('box answered 401');
+      throw Object.assign(new Error('box answered 401'), { status: 401 });
     },
     ship: async () => {
-      throw new Error('box answered 401');
+      throw Object.assign(new Error('box answered 401'), { status: 401 });
     },
   };
   const night = await nightShift({ force: true, deps, box: broken, open: false });
   assert.equal(night.result, 'show ready');
   assert.ok(night.steps.some(s => /Could not open/.test(s)) && night.steps.some(s => /Could not get the gift/.test(s)));
+});
+
+test('a Box whose login is being renewed gets the time it needs', async () => {
+  const real = openBox(api);
+  await real.incoming();
+  add('gas.jpg', idOf(FOLDER), Buffer.from('gas'));
+  let knocks = 0,
+    posts = 0;
+  const slow = {
+    ...real,
+    incoming: async seen => {
+      if (++knocks === 1) throw new DOMException('The operation was aborted due to timeout', 'TimeoutError');
+      if (knocks < 4) throw Object.assign(new Error('box answered 500'), { status: 500 });
+      return real.incoming(seen);
+    },
+    ship: async (...a) => {
+      if (++posts === 1) throw Object.assign(new Error('box answered 500'), { status: 500 });
+      return real.ship(...a);
+    },
+  };
+  const read = async () => paper('pay the gas bill');
+  const night = await nightShift({ deps, read, box: slow, open: false, patience: 2000, every: 5 });
+  assert.equal(knocks, 4);
+  assert.ok(night.steps.some(s => /took out one paper/.test(s)) && night.steps.includes('Put the gift in the Box as a Word file'));
+  assert.ok(names(idOf(FINISHED)).includes('gas - Letter to the council.docx'));
+});
+
+test('a Box that stays shut is given up on in time for the rest of the night', async () => {
+  await store.add('water the ficus');
+  const shut = async () => {
+    throw Object.assign(new Error('box answered 500'), { status: 500 });
+  };
+  const night = await nightShift({ force: true, deps, box: { incoming: shut, ship: shut }, open: false, patience: 60, every: 5 });
+  assert.equal(night.result, 'show ready');
+  assert.ok(night.steps.some(s => /Could not open/.test(s)));
 });

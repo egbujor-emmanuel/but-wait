@@ -108,8 +108,23 @@ async function leftWithHer(started, deps) {
 // Papers the owner dropped into their Box since last time. Each one goes on the list with what she read on it.
 const PAPERS = 3, // a night
   OWNER_TIME = 300_000; // the automation gives her ten minutes, and there are other people's tasks to do
-async function emptyBox(box, read) {
-  const papers = (await box.incoming((await store.read()).box?.seen)).slice(0, PAPERS),
+// Box's login lasts an hour. The first knock after that has Fly's gateway renew it, and it can answer 500 for a minute or two while it does.
+const RENEWAL = 200_000,
+  KNOCK = 21_000,
+  worthWaiting = e => !e.status || e.status >= 500;
+async function patiently(job, { patience, every }) {
+  for (const until = Date.now() + patience; ;) {
+    try {
+      return await job();
+    } catch (e) {
+      if (!worthWaiting(e) || Date.now() + every > until) throw e;
+      await new Promise(r => setTimeout(r, every));
+    }
+  }
+}
+async function emptyBox(box, read, wait) {
+  const { box: known } = await store.read(),
+    papers = (await patiently(() => box.incoming(known?.seen), wait)).slice(0, PAPERS),
     fresh = [];
   let aside = 0;
   for (const p of papers) {
@@ -132,9 +147,9 @@ async function emptyBox(box, read) {
   if (aside) steps.push(`Left ${aside === 1 ? 'one' : aside} of them for the owner to look at`);
   return { fresh, steps };
 }
-async function shipIt(box, show, from) {
+async function shipIt(box, show, from, wait) {
   try {
-    await box.ship(giftName(show.gift.title, from), wordFile(show.gift.body));
+    await patiently(() => box.ship(giftName(show.gift.title, from), wordFile(show.gift.body)), wait);
     return 'Put the gift in the Box as a Word file';
   } catch (e) {
     console.warn('the Box would not take it:', e.message);
@@ -151,13 +166,15 @@ export async function nightShift({
   deps = trigger === 'schedule' ? AT_NIGHT : {},
   read = readPaper,
   box = ownersBox(),
+  patience = trigger === 'schedule' ? RENEWAL : RENEWAL / 2, // somebody who pressed the button is watching
+  every = KNOCK,
 } = {}) {
   const started = Date.now(),
     hers = await box,
     post = hers
-      ? await emptyBox(hers, read).catch(e => {
+      ? await emptyBox(hers, read, { patience, every }).catch(e => {
           console.warn('the Box would not open:', e.message);
-          return { fresh: [], steps: ["Could not open the owner's Box tonight"] };
+          return { fresh: [], steps: ["Could not open the owner's Box tonight"], shut: true };
         })
       : { fresh: [], steps: [] },
     state = await store.expire(now, STALE),
@@ -171,15 +188,16 @@ export async function nightShift({
   // the hardest one to face, and every paper that came in today
   const tonight = [...(pick ? [pick.task] : []), ...post.fresh.filter(t => t.id !== pick?.task.id)];
   let made = 0;
+  const opened = Date.now(); // waiting for the Box is not taken out of the time for the work
   for (const t of tonight) {
-    if (Date.now() - started > OWNER_TIME) break; // the rest stay on the list
+    if (Date.now() - opened > OWNER_TIME) break; // the rest stay on the list
     const { show, steps: did } = await prepare(t.text, t.skips, { ...deps, last: t.last, paper: t.paper, soft: t.soft });
     steps.push(...did);
     by ||= show.source;
     if (show.busy) continue;
     const lines = await record(show, show.lang);
     if (lines) steps.push(`Recorded ${lines} voice lines`);
-    if (hers && show.gift) steps.push(await shipIt(hers, show, t.from));
+    if (hers && show.gift) steps.push(await shipIt(hers, show, t.from, { patience: post.shut ? 0 : patience / 4, every }));
     await store.setShow(t.id, show, t.skips);
     made++;
   }
