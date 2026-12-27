@@ -6,7 +6,7 @@ You know that letter you still haven't answered? The job is small. Starting it i
 
 **But Wait starts it for you.** It's a home-shopping channel whose only product is the thing you've been putting off. Type it in, say it, or hold the letter up to the camera, and Justine Time sells it back to you in three easy payments, with the first piece of the work already done. Too expensive? Haggle.
 
-[Watch the channel](https://but-wait-cakfq.sprites.app) (no sign-up) or take the [five-minute tour](JUDGES.md)
+[Watch the channel](https://but-wait-cakfq.sprites.app) (no sign-up), [watch the two-minute film](https://github.com/egbujor-emmanuel/but-wait/releases/download/demo-film/but-wait-demo.mp4) or take the [five-minute tour](JUDGES.md)
 
 ![Justine Time on the set of But Wait](public/og.png)
 

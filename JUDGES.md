@@ -1,6 +1,6 @@
 # Five minutes with But Wait
 
-Everything here works on [the live channel](https://but-wait-cakfq.sprites.app) with no account.
+Everything here works on [the live channel](https://but-wait-cakfq.sprites.app) with no account. Short of time? [Watch the two-minute film](https://github.com/egbujor-emmanuel/but-wait/releases/download/demo-film/but-wait-demo.mp4).
 
 | Time | Do this | Look for |
 |---|---|---|
