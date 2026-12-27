@@ -190,6 +190,21 @@ test('haggling: code sets the price, danger still stops everything, and an outag
   );
   assert.equal((await makeHaggle({ task: 'laundry', excuse: 'x', each: 8 }, { answer: ai('') })).source, 'house');
 });
+test('a cheaper first step is cut from the real one, not made up', async () => {
+  const { hagglePrompt } = await import('../server/show.js');
+  let got;
+  const answer = async (...a) => (
+    (got = a),
+    { raw: '{"mode":"show","line":"Fine. Three minutes.","first":"Pick up the notice."}', by: 'x' }
+  );
+  await makeHaggle(
+    { task: 'answer the fine', excuse: 'too tired', each: 5, first: 'Take the notice out from behind the fruit bowl.' },
+    { answer },
+  );
+  assert.equal(got[4], 'Take the notice out from behind the fruit bowl.');
+  assert.match(hagglePrompt('answer the fine', 'too tired', 3, false, got[4]), /First step so far: """Take the notice out/);
+  assert.doesNotMatch(hagglePrompt('answer the fine', 'too tired', 3), /First step/);
+});
 test('the shelf fits the task, or stays general', async () => {
   const { houseShow } = await import('../server/house.js');
   for (const [t, id] of [

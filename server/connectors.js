@@ -288,8 +288,8 @@ export const patientWriter = (task, skips, last, paper) =>
   });
 export const nightWriter = (task, skips, last, paper) =>
   askAtNight(SYSTEM, userPrompt(task, skips, last, paper), SCHEMA, { check: careful(task, paper), weigh: weighing(task, { paper }) });
-export const answer = (task, excuse, each, held) =>
-  ask(HAGGLE_SYSTEM, hagglePrompt(task, excuse, each, held), HAGGLE_SCHEMA, {
+export const answer = (task, excuse, each, held, first) =>
+  ask(HAGGLE_SYSTEM, hagglePrompt(task, excuse, each, held, first), HAGGLE_SCHEMA, {
     ms: 5000,
     budget: 8000,
     check: raw => readAnswer(raw, task, excuse),
