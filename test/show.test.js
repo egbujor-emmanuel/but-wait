@@ -205,6 +205,14 @@ test('a cheaper first step is cut from the real one, not made up', async () => {
   assert.match(hagglePrompt('answer the fine', 'too tired', 3, false, got[4]), /First step so far: """Take the notice out/);
   assert.doesNotMatch(hagglePrompt('answer the fine', 'too tired', 3), /First step/);
 });
+test('the price is a sentence whether the cost is a thing or something they keep doing', () => {
+  const price = retail =>
+    parts({ mode: 'show', lang: 'en', pitch: 'x', but: 'x', said: 'x', first: 'x', retail, payments: { minutes: 4 } }).price;
+  assert.match(price('avoiding that corner of the kitchen'), /^You could keep paying by avoiding that corner of the kitchen\. Or/);
+  assert.match(price('explaining it to every guest'), /paying by explaining it/);
+  for (const thing of ['a flinch at one small red dot', 'nagging guilt', 'something heavy', 'mounting dread'])
+    assert.ok(price(thing).startsWith(`You could keep paying ${thing}. Or`));
+});
 test('the shelf fits the task, or stays general', async () => {
   const { houseShow } = await import('../server/house.js');
   for (const [t, id] of [

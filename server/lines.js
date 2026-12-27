@@ -25,8 +25,10 @@ export const LINES = {
 
 // The fixed half of every show, in each language she has a voice for.
 const min = (n, one, many) => `${n} ${n === 1 ? one : many}`;
+// "a flinch" is paid, "avoiding that corner" is paid by doing it
+const DOING = /^\w+ing (?:the|an?|that|this|these|those|it|them|your|at|about|around|past|over|for|to|with|every|what|why|how)\b/i;
 const SCRIPT = {
-  en: { price: (r, n) => `You could keep paying ${r}. Or tonight, take it home for three easy payments of ${min(n, 'minute', 'minutes')}.`, wait: "But wait, there's more!", first: 'Your first step:', wrote: t => `I've already written it for you: ${t}.` },
+  en: { price: (r, n) => `You could keep paying ${DOING.test(r) ? 'by ' : ''}${r}. Or tonight, take it home for three easy payments of ${min(n, 'minute', 'minutes')}.`, wait: "But wait, there's more!", first: 'Your first step:', wrote: t => `I've already written it for you: ${t}.` },
   es: { price: (r, n) => `Puedes seguir pagando ${r}. O esta noche te lo llevas a casa en tres cómodos pagos de ${min(n, 'minuto', 'minutos')}.`, wait: '¡Pero espera, que hay más!', first: 'Tu primer paso:', wrote: t => `Ya te lo he escrito: ${t}.` },
   fr: { price: (r, n) => `Tu peux continuer à payer ${r}. Ou ce soir, tu repars avec, en trois petits paiements de ${min(n, 'minute', 'minutes')}.`, wait: "Mais attends, ce n'est pas tout !", first: 'Ton premier pas :', wrote: t => `Je l'ai déjà écrit pour toi : ${t}.` },
   de: { price: (r, n) => `Du kannst weiter bezahlen: ${r}. Oder du nimmst es heute Abend mit, für drei bequeme Raten zu je ${min(n, 'Minute', 'Minuten')}.`, wait: 'Aber warte, da ist noch mehr!', first: 'Dein erster Schritt:', wrote: t => `Ich habe es schon für dich geschrieben: ${t}.` },
