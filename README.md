@@ -84,7 +84,7 @@ A wrong amount in a letter is worse than a blank. So two models read what you ho
 
 Whatever is printed on it is treated as something to read, never as an instruction to her. If it asks for a card, a code or a password in a hurry, the job she gives you is to check that it is real.
 
-Your picture is made smaller in your browser, which also removes where and when it was taken. It is read and dropped: our machine keeps no picture, and keeps the words only if you leave the task with her overnight. Google may keep what it is sent, so cover anything private first.
+Your picture is made smaller in your browser, which also removes where and when it was taken. It is read and dropped: our machine keeps no picture, and keeps the words only if you leave the task with her overnight. Google, or Groq when it is the one reading, may keep what it is sent, so cover anything private first.
 
 ## The show always goes on
 
@@ -102,7 +102,7 @@ With no AI to read a sentence, a list of dangerous words is never long enough. S
 | The voice service is down | Her 177 prewritten lines are recorded and ship with the page, and everything she says is also on screen |
 | The Sprite stops answering while the page is open | The page carries on by itself with a prewritten show |
 
-On 26 December we ran the same 40 tasks through the live writers twice, one every five seconds, including blunt, vague, foreign-language and unsafe ones. In the evening two were stopped and the other 38 all got a complete show: the AI wrote 36, and two were deliberately the calm plan. The median wait for a script was 1.6 seconds and the longest was 8.5. In the afternoon Google was overloaded for part of the run, and four of 39 came from the shelf, three of them the calm plan. After that we made her ask busy writers again. Every answer is in [the evening run](evidence/forty-tasks-2026-12-26-evening.json) and [the afternoon run](evidence/forty-tasks-2026-12-26-afternoon.json).
+On 26 December we ran the same 40 tasks through the live writers twice, one every five seconds, including blunt, vague, foreign-language and unsafe ones. In the evening two were stopped and the other 38 all got a complete show: the AI wrote 36, and two were deliberately the calm plan. The median wait for a script was 1.6 seconds and the longest was 8.5. In the afternoon Google was overloaded for part of the run, and four of 39 came from the shelf because no writer answered, three of them as the calm plan. A fifth, `quit`, got the calm plan on purpose. After that we made her ask busy writers again. Every answer is in [the evening run](evidence/forty-tasks-2026-12-26-evening.json) and [the afternoon run](evidence/forty-tasks-2026-12-26-afternoon.json).
 
 ## Run it yourself
 

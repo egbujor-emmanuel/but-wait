@@ -22,6 +22,6 @@ Everything here works on [the live channel](https://but-wait-cakfq.sprites.app) 
 | It survives losing everything | Open the page, turn off your network, type a task |
 | Nothing a visitor types is stored unless they leave it with her | `test/server.test.js` searches every file on the disk for a visitor's words, before and after **Forget it** |
 | She doesn't joke at a crisis, even offline | `evidence/phrases.mjs`: 220 sentences, and the excuses in `test/safety.test.js`, checked by `npm test` |
-| No figure in a gift rests on one reading | `compare()` and `vouch()` in `server/paper.js`, and `test/paper.test.js` |
+| A figure only one of the two readers saw is never stated as fact | `compare()` and `vouch()` in `server/paper.js`, and `test/paper.test.js` |
 | The AI does not set the price | `cheaper()` in `server/show.js` |
 | The rules hold | `npm test`: 105 tests, no network needed |
