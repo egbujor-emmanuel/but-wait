@@ -132,6 +132,41 @@ test('she may say she read it, but not that she sent it, and never a wrong amoun
   const s = validate(show({ pitch: 'It wants £99.99 from you. It has a window in the envelope.' }), 'show', 'pay the bill', LETTER);
   assert.equal(s.pitch, 'It has a window in the envelope.');
 });
+test('a length of time that belongs to the paper is not swapped for the price, and a wrong one is not said', () => {
+  const FINE = 'parking fine\nNorthside Council\n\nTicket ran out at 14:33. Seen at 14:37. We allow ten minutes of grace.',
+    say = pitch => validate(show({ minutes: 15, pitch }), 'show', 'answer the parking fine', FINE).pitch;
+  const four = 'The four minutes between your ticket and the officer are a narrow window. It has a blue border.';
+  assert.equal(say(four), four);
+  assert.equal(say(four.replace('four', 'fifteen')), 'It has a blue border.');
+  const cost = 'Four minutes cost you seventy pounds. It has a blue border.';
+  assert.equal(say(cost), cost);
+  const grace = 'They allow ten minutes of grace, which is more than you allow it. It has a blue border.';
+  assert.equal(say(grace), grace);
+  assert.equal(say('It has a blue border. Twelve minutes and it is gone.'), 'It has a blue border. Fifteen minutes and it is gone.');
+});
+test('a letter never says the viewer paid or enclosed something, unless the viewer said so', () => {
+  const letter = (body, task = 'dispute the late fee') =>
+    validate(show({ gift: { title: 'Letter', body } }), 'show', task, LETTER).gift.body;
+  const body =
+    'Reference HG-4471802\nI dispute the late fee of £12.50. I have already paid the balance of £84.20 on [the date]. Please remove the fee.\n[your name]';
+  assert.equal(letter(body), 'Reference HG-4471802\nI dispute the late fee of £12.50. Please remove the fee.\n[your name]');
+  assert.equal(letter(body, 'dispute the late fee, I paid on time'), body);
+  assert.match(
+    letter('Reference HG-4471802\nThe fee is wrong because I paid it on time.\n[your name]'),
+    /wrong because \[why it is wrong\]\.\n/,
+  );
+  assert.doesNotMatch(
+    letter('Reference HG-4471802\nI have enclosed my payment of £84.20. Please confirm the balance.\n[your name]'),
+    /enclosed/,
+  );
+  const kept =
+    'Reference HG-4471802\nPlease tell me how a bill that I have not paid twice can grow.\nI will pay £84.20 when it is right.\n[your name]';
+  assert.equal(letter(kept), kept);
+});
+test('a fine she could pay or question comes with the finished letter, not with a choice of two', () => {
+  assert.match(onPaper(LETTER), /pay it or question it[\s\S]*never offers both/);
+  assert.match(onPaper(LETTER), /its date and its reference/);
+});
 test('the paper reaches the writer as data, and a hard one is never sold', async () => {
   let got;
   const writer = async (...a) => ((got = a), { raw: show(), by: 'x' });

@@ -103,6 +103,26 @@ export const known = (text, task = '') =>
     })
     .filter(l => l !== null)
     .join('\n');
+// Whether a bill was paid is not on the bill. A letter that says so for the viewer would be putting words in their mouth.
+const PAID =
+  /\b(?:i|we)(?:['’]ve| have)?(?: already| just| now| since)* (?:paid|settled|enclosed?|sent)\b|\b(?:payment|cheque|check) (?:is |has been )?(?:enclosed|attached|made|sent)\b|\bfind enclosed\b|\benclosed (?:is|are|my|the)\b/i;
+export const unpaid = (text, task) =>
+  PAID.test(task)
+    ? text
+    : text
+        .split('\n')
+        .map(l => {
+          if (!PAID.test(l.replace(/\[[^\]]*\]/g, ''))) return l;
+          const left = sentences(l)
+            .map(x =>
+              !PAID.test(x) ? x : /\bbecause\b/i.test(x) ? x.replace(/\bbecause\b.*?([.!]?\s*)$/is, 'because [why it is wrong]$1') : '',
+            )
+            .join('')
+            .trim();
+          return BARE.test(left) ? null : left;
+        })
+        .filter(l => l !== null)
+        .join('\n');
 // Advice to the viewer has no place in words that will be sent to somebody else, so it is lifted out of the gift.
 const ADVICE = /^(?:[\d.)\-•*\s]*)(?:and |please )?(?:do not|don't|don’t) forget\b/i;
 export function liftTip(body, tip = '') {
@@ -154,8 +174,30 @@ const SPOKEN = new RegExp(
   `\\b(\\d{1,3}|(?:(?:${TENS.join('|')})(?:[- ](?:${ONES.slice(0, 9).join('|')}))?|${ONES.join('|')}))( minutes?)\\b(?! (?:a|per|each|every) )`,
   'gi',
 );
-export function sameTime(pitch, minutes) {
-  if ((pitch.match(SPOKEN) || []).length !== 1) return pitch;
+// A time that belongs to the paper is not the price: "the four minutes between your ticket and the officer".
+const OF_THE_PAPER = new RegExp(
+  `(?:\\b(?:the|those|these|your) )?\\b(\\d{1,3}|(?:(?:${TENS.join('|')})(?:[- ](?:${ONES.slice(0, 9).join('|')}))?|${ONES.join('|')}))[- ]minutes?\\b['’]?(?= (?:between|after|before|late|past|over|apart|of grace|grace|window|gap|overstay))`,
+  'i',
+);
+const saysTimeOf = s => (s.match(OF_THE_PAPER) || [])[1];
+const count = said =>
+  /\d/.test(said)
+    ? Number(said)
+    : Array.from({ length: 99 }, (_, i) => i + 1).find(i => inWords(i) === said.toLowerCase().replace(' ', '-'));
+/** Is this length of time printed on the paper, or the gap between two of its clock times? */
+function onTheClock(n, paper) {
+  const clocks = [...paper.matchAll(/\b([01]?\d|2[0-3])[:.]([0-5]\d)\b/g)].map(([, h, m]) => h * 60 + Number(m));
+  return new RegExp(`\\b(?:${n}|${inWords(n)})[- ]minutes?\\b`, 'i').test(paper) || clocks.some(a => clocks.some(b => b - a === n));
+}
+/** True if a sentence gives a length of time from the paper that is neither printed on it nor the gap between two of its clock times. */
+export function wrongTime(s, paper) {
+  const said = saysTimeOf(s);
+  if (!said) return false;
+  return !onTheClock(count(said), paper);
+}
+export function sameTime(pitch, minutes, paper = '') {
+  const times = [...pitch.matchAll(SPOKEN)];
+  if (times.length !== 1 || (paper && (saysTimeOf(pitch) || onTheClock(count(times[0][1]), paper)))) return pitch;
   return pitch.replace(SPOKEN, (_, said) => {
     const n = /\d/.test(said) ? String(minutes) : inWords(minutes);
     return `${/^[A-Z]/.test(said) ? n[0].toUpperCase() + n.slice(1) : n} minutes`;
@@ -177,9 +219,10 @@ export function validate(raw, forced, task = '', paper = '') {
 }
 function complete(o, mode, task, paper) {
   const source = paper ? `${task}\n${paper}` : task, // what she was really told
-    bad = paper ? untrueOf(source) : untrue,
+    bad = paper ? s => untrueOf(source)(s) || wrongTime(s, paper) : untrue,
     sure = s => (paper ? vouch(s, source) : s);
-  const clip = (s, n) => cut(scrub(s, source), n);
+  const clip = (s, n) => cut(scrub(s, source), n),
+    theirs = s => (paper ? unpaid(s, task) : s);
   const least = mode === 'show' ? 6 : 3; // a price of three minutes would leave nothing to haggle over
   const each = Math.ceil(Math.min(90, Math.max(least, Math.round(Number(o.minutes)))) / 3),
     minutes = each * 3;
@@ -193,10 +236,10 @@ function complete(o, mode, task, paper) {
     minutes,
     prop: PROPS.includes(o.prop) ? o.prop : 'box',
     retail: clip(o.retail, 60),
-    pitch: mode === 'show' ? sameTime(trim(clip(o.pitch, 420), bad), minutes) : trim(clip(o.pitch, 420), bad),
+    pitch: mode === 'show' ? sameTime(trim(clip(o.pitch, 420), bad), minutes, paper) : trim(clip(o.pitch, 420), bad),
     but: but && honest(but, title, lang, bad),
     said: mode === 'gentle' ? '' : trim(clip(o.said, 170), () => false), // the testimonial is from someone who did do it
-    gift: { title, body: sure(trueDays(known(lines(scrub(o.gift?.body, source)), source))).slice(0, 1800) },
+    gift: { title, body: sure(theirs(trueDays(known(lines(scrub(o.gift?.body, source)), source)))).slice(0, 1800) },
     first: sure(clip(o.first, 200)),
   };
   const lifted = liftTip(s.gift.body, sure(known(clip(o.tip, 170), source)).trim());
