@@ -66,6 +66,8 @@ A chat window can write a sales pitch. It can't keep your list, notice you've sa
 
 The app never holds a Gemini, Groq, Deepgram or Box key. Those calls go through the Sprite's connector gateway.
 
+Building it also turned up a bug in Fly's public connector tools: in a folder with a space in its name, the checker reported success without checking anything. We sent them [the fix](https://github.com/superfly/sprites-connectors/pull/114).
+
 ```mermaid
 flowchart LR
   V[Visitor types or says a task] --> T{Safety rules in code}
