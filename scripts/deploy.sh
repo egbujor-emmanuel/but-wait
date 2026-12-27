@@ -6,7 +6,7 @@ set -e
 export MSYS_NO_PATHCONV=1
 S="${1:-but-wait}"; FLY="${FLY:-fly}"; V=$(git rev-parse --short HEAD); PACK="$(git rev-parse --git-dir)/deploy-$V.tgz"
 on() { "$FLY" sprites exec -s "$S" --no-port-forward -- /bin/sh -c "$1"; }
-git archive --format=tar.gz -o "$PACK" HEAD ':!public/voice'
+git archive --format=tar.gz -o "$PACK" HEAD ':!public/voice' ':!evidence/papers'
 SUM=$(sha256sum "$PACK" | cut -d' ' -f1)
 "$FLY" sprites file push -s "$S" "$PACK" "/home/sprite/deploy-$V.tgz"
 on "set -e; cd ~; echo '$SUM  deploy-$V.tgz' | sha256sum -c -; mkdir -p data voice-reel releases/$V; tar xzf deploy-$V.tgz -C releases/$V; test -f releases/$V/server/index.js"

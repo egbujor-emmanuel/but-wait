@@ -155,3 +155,19 @@ test('at night she checks her gift against the paper', async () => {
   assert.match(asked, /HG-4471802/);
   assert.match(steps[0], /Read what you showed her/);
 });
+
+test('the reading check counts a stated figure that is not on the paper as a silent error, and a marked one as asked', async () => {
+  const { score } = await import('../evidence/read-papers.mjs'),
+    printed = {
+      text: 'Account 7741 0926 385, £118.46 by 8 January 2027, late fee £15.00',
+      key: ['7741 0926 385', '118.46', '8 January 2027', '15.00'],
+    };
+  const good = score(
+    { mode: 'show', looks: 2, what: 'bill', facts: ['£118.46 by 8 January 2027'], paper: 'Account 77410926385(?), fee £15' },
+    printed,
+  );
+  assert.deepEqual([good.right.length, good.doubtful, good.missing, good.wrong], [3, ['7741 0926 385'], [], []]);
+  const bad = score({ mode: 'show', looks: 1, what: 'bill', facts: ['£113.46'], paper: '£113.46' }, printed);
+  assert.equal(bad.wrong.length, 1);
+  assert.equal(bad.right.length, 0);
+});
