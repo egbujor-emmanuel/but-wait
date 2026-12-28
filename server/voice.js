@@ -1,45 +1,29 @@
-import { mkdir, readFile, writeFile, rename, access } from 'node:fs/promises';
+import { access, readFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import { speak } from './connectors.js';
 import { recording, voiceFor } from './lines.js';
+import { has, readBytes, writeBytes } from './place.js';
 export const SHIPPED = join(import.meta.dirname, '..', 'public', 'voice');
-const DIR = join(process.env.DATA_DIR || 'data', 'voice');
 const pending = new Map();
-export const kept = async name => {
-  for (const f of [join(DIR, name), join(SHIPPED, name)])
-    if (
-      await access(f).then(
-        () => true,
-        () => false,
-      )
-    )
-      return f;
-  return null;
-};
-const first = async (...files) => {
-  for (const f of files)
-    try {
-      return await readFile(f);
-    } catch {
-      /* try the next place */
-    }
-  return null;
-};
+const mine = name => `voice/${name}`;
+const shipped = name => readFile(join(SHIPPED, name)).catch(() => null);
+export const kept = async name =>
+  (await access(join(SHIPPED, name)).then(
+    () => true,
+    () => false,
+  )) || has(mine(name));
+/** A recording by its name, or null. @param {string} name @returns {Promise<Buffer|null>} */
+export const recorded = async name => (await shipped(name)) || readBytes(mine(name));
 
-// keep=false for visitors: their words are held in memory for playback and never written to disk.
-export async function audio(text, { keep = false, say = speak, voice = voiceFor('line') } = {}) {
+// keep=false for visitors: their words are held in memory for playback and never written down. stored=false when she can't have recorded it before.
+export async function audio(text, { keep = false, stored = true, say = speak, voice = voiceFor('line') } = {}) {
   const name = await recording(text, voice),
-    f = join(DIR, name);
-  const had = await first(join(SHIPPED, name), f);
+    had = await (keep || stored ? recorded : shipped)(name).catch(() => null);
   if (had) return had;
   if (pending.has(name)) return pending.get(name);
   const p = (async () => {
     const buf = await say(text, voice);
-    if (keep) {
-      await mkdir(DIR, { recursive: true });
-      await writeFile(f + '.part', buf);
-      await rename(f + '.part', f);
-    }
+    if (keep) await writeBytes(mine(name), buf);
     return buf;
   })().finally(() => pending.delete(name));
   pending.set(name, p);

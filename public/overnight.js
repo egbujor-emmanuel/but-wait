@@ -89,7 +89,7 @@ const textFor = g => {
   }
   if (g.busy)
     return `She got up, and every writer she asked had their hands full. ${task} is still with her. Wake her again in a few minutes, or leave it: she gets up at ${hour}.`;
-  return `${task} is on her Sprite. She gets up at ${hour} and works on it while this page is closed${g.skips ? ', from a different angle this time' : ''}. Come back with this link. It is the only way in, and she forgets the task after seven days.`;
+  return `${task} is with her now. She gets up at ${hour} and works on it while this page is closed${g.skips ? ', from a different angle this time' : ''}. Come back with this link. It is the only way in, and she forgets the task after seven days.`;
 };
 /** g: the task as her Sprite keeps it, with the show once there is one. */
 function tonightScreen(key, g) {

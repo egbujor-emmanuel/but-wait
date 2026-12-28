@@ -1,4 +1,4 @@
-// All outside calls go through the Sprites gateway. This process never holds a key.
+// On the Sprite, all outside calls go through the Sprites gateway, and this process never holds a key.
 import { execFile } from 'node:child_process';
 import { promisify } from 'node:util';
 import { SYSTEM, SCHEMA, userPrompt, validate, HAGGLE_SYSTEM, HAGGLE_SCHEMA, hagglePrompt, readAnswer } from './show.js';
@@ -26,9 +26,15 @@ async function lookUp(provider) {
   cache.set(provider, { url, at: Date.now() });
   return url;
 }
+let direct = null;
+/** For a machine with no gateway. @param {(provider: string, path: string) => Promise<{url: string, headers: object}|null>} way */
+export const goDirect = way => {
+  direct = way;
+};
 const looking = new Map();
 export async function gateway(provider) {
   if (process.env.BUTWAIT_OFF?.split(',').includes(provider)) return null; // used by the outage tests
+  if (direct) return (await direct(provider, ''))?.url ?? null;
   const hit = cache.get(provider);
   if (hit && Date.now() - hit.at < TTL) return hit.url;
   if (!looking.has(provider))
@@ -56,7 +62,8 @@ async function call(provider, path, init, ms, key = provider) {
   if (!base) throw Object.assign(new Error(`${provider} not connected`), { until: Infinity });
   let r;
   try {
-    r = await fetch(base.replace(/\/$/, '') + path, { ...init, signal: AbortSignal.timeout(ms) });
+    const { url, headers } = direct ? await direct(provider, path) : { url: base.replace(/\/$/, '') + path, headers: {} };
+    r = await fetch(url, { ...init, headers: { ...init.headers, ...headers }, signal: AbortSignal.timeout(ms) });
   } catch (e) {
     rest.set(key, Date.now() + 20_000);
     throw e;

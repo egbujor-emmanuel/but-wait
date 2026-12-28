@@ -39,7 +39,7 @@ async function record(show) {
 }
 
 /** The owner's own work: the hardest task to face, and every paper that came in today. */
-async function forTheOwner(steps, { box, read, wait, deps, force, now }) {
+async function forTheOwner(steps, { box, read, wait, deps, force, now, ownerTime }) {
   const post = box
     ? await openTray(box, read, wait).catch(e => {
         console.warn('the Box would not open:', e.message);
@@ -55,7 +55,7 @@ async function forTheOwner(steps, { box, read, wait, deps, force, now }) {
     return { result: ready ? `${ready} ${ready === 1 ? 'show' : 'shows'} already waiting` : "Nothing on the owner's list" };
   let made = 0,
     by;
-  for (const until = Date.now() + OWNER_TIME; tonight.length && Date.now() < until;) {
+  for (const until = Date.now() + ownerTime; tonight.length && Date.now() < until;) {
     const t = tonight.shift(),
       did = await prepare(t.text, t.skips, { ...deps, last: t.last, paper: t.paper, soft: t.soft });
     if (did.shelf) {
@@ -86,9 +86,9 @@ async function forEveryone(at, trigger, deps) {
 }
 
 /** The tasks visitors left with her, three at a time. What she can't get to, or can't get a writer for, goes first tomorrow. */
-async function forVisitors(deps) {
+async function forVisitors(deps, leftTime) {
   const todo = await guests.waiting(),
-    until = Date.now() + LEFT_TIME;
+    until = Date.now() + leftTime;
   let made = 0;
   const worker = async () => {
     for (let g; Date.now() < until && (g = todo.shift());)
@@ -103,6 +103,17 @@ async function forVisitors(deps) {
   };
   await Promise.all(Array.from({ length: AT_ONCE }, worker));
   return made;
+}
+
+const workedOn = n => `Worked on ${n === 1 ? 'one task a visitor' : `${n} tasks visitors`} left with her`;
+/** What visitors left and she could not get to earlier the same night. It is added to that night's line in the log. */
+export async function restOfTheNight(night, { leftTime = LEFT_TIME, deps = AT_NIGHT } = {}) {
+  const more = await forVisitors(deps, leftTime);
+  if (!more) return night;
+  const left = (night.left || 0) + more,
+    entry = { ...night, left, steps: [...night.steps.filter(s => s !== workedOn(night.left)), workedOn(left)] };
+  await store.log(entry);
+  return entry;
 }
 
 /** One part of the night may fail without costing her the rest. */
@@ -126,24 +137,28 @@ export async function nightShift({
   box = ownersBox(),
   patience = trigger === 'button' ? RENEWAL / 2 : RENEWAL,
   every = KNOCK,
+  at = Date.now(),
+  ownerTime = OWNER_TIME,
+  leftTime = LEFT_TIME,
 } = {}) {
   const steps = [],
-    night = { at: Date.now(), trigger, result: 'Started, and not finished', steps, left: 0, ms: 0 };
+    night = { at, trigger, result: 'Started, and not finished', steps, left: 0, ms: 0 };
+  const began = Date.now();
   await store.log(night); // first, so that a night which is cut off is in the log as well
   const over = async more => {
-    const entry = { ...night, ...more, steps, ms: Date.now() - night.at };
+    const entry = { ...night, ...more, steps, ms: Date.now() - began };
     await store.log(entry);
     return entry;
   };
   try {
     for (const l of Object.values(LINES).flat()) await audio(l, { keep: true }).catch(() => {});
-    const own = await forTheOwner(steps, { box: await box, read, wait: { patience, every }, deps, force, now });
+    const own = await forTheOwner(steps, { box: await box, read, wait: { patience, every }, deps, force, now, ownerTime });
     if (open) {
       const aired = await forEveryone(night.at, trigger, deps).catch(orElse('open show', null));
       steps.push(aired ? `Made the open show: “${aired}”` : 'Could not make the open show tonight');
     }
-    const left = trigger === 'button' ? 0 : await forVisitors(deps).catch(orElse('left tasks', 0));
-    if (left) steps.push(`Worked on ${left === 1 ? 'one task a visitor' : `${left} tasks visitors`} left with her`);
+    const left = trigger === 'button' ? 0 : await forVisitors(deps, leftTime).catch(orElse('left tasks', 0));
+    if (left) steps.push(workedOn(left));
     return await over({ ...own, left });
   } catch (e) {
     await over({ result: 'The night broke off early' }).catch(() => {});

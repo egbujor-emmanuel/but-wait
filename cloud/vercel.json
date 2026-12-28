@@ -1,0 +1,9 @@
+{
+  "$schema": "https://openapi.vercel.sh/vercel.json",
+  "framework": null,
+  "buildCommand": "",
+  "outputDirectory": "static",
+  "functions": { "api/index.js": { "maxDuration": 300, "includeFiles": "{public,server,cloud}/**" } },
+  "rewrites": [{ "source": "/(.*)", "destination": "/api" }],
+  "schedules": { "night-shift": { "schedule": "0,20,40 1,2 * * *", "path": "/api/night-shift", "requestMethod": "GET" } }
+}

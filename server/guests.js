@@ -1,7 +1,7 @@
 // Tasks visitors chose to leave with her overnight. Each one opens only with its private link. The link itself is never stored,
 // only a fingerprint of it, and a task is gone after seven days or as soon as its owner says so.
 import { randomBytes, createHash } from 'node:crypto';
-import { shelf } from './store.js';
+import { shelf } from './place.js';
 import { cleanTask } from './show.js';
 
 const DAY = 86_400_000;

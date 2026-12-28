@@ -7,7 +7,7 @@ import { promisify } from 'node:util';
 import { makeShow, makeHaggle, cleanTask, quietShow } from './show.js';
 import { cleanPaper } from './paper.js';
 import { writer, answer, hear, readPaper, ownersBox, status, warmUp } from './connectors.js';
-import { audio, kept } from './voice.js';
+import { audio, kept, recorded } from './voice.js';
 import { parts, voiceFor, recording, script, LINES } from './lines.js';
 import * as store from './store.js';
 import { nightShift } from './night.js';
@@ -15,6 +15,7 @@ import { prepare } from './prepare.js';
 import { choose } from './choose.js';
 import * as guests from './guests.js';
 import { triage, isStop, STOP } from './safety.js';
+import { seal, unseal } from './seal.js';
 
 const PUBLIC = join(import.meta.dirname, '..', 'public');
 const TYPES = {
@@ -57,13 +58,15 @@ const zip = promisify(gzip),
 // Shows live here only so their voice lines can be played back. A visitor's task is written to disk only if they leave it with her overnight.
 const onAir = new Map(),
   MOST_ON_AIR = 2000; // more than a day's allowance of shows and haggles, so nobody can push somebody else's off the air
-const hold = (id, lang, lines) => {
-  onAir.set(id, { lang, lines });
+const SECRET = process.env.CHANNEL_SECRET; // set where several machines serve one channel
+const hold = (id, lang, lines, stored = !SECRET) => {
+  if (SECRET) return seal({ lang, lines, stored }, SECRET);
+  onAir.set(id, { lang, lines, stored });
   if (onAir.size > MOST_ON_AIR) onAir.delete(onAir.keys().next().value);
   return id;
 };
 /** A show on its way to a page. The house reel plays from its own recordings, so its lines are not kept here. */
-const air = (show, id = randomUUID()) => ({ id: show.source === 'house' ? id : hold(id, show.lang, parts(show)), ...show });
+const air = (show, id = randomUUID(), stored) => ({ id: show.source === 'house' ? id : hold(id, show.lang, parts(show), stored), ...show });
 
 // Each kind of call has an allowance: for everyone in a day, for one person in a day, and for one person in a minute.
 const LIMIT = {
@@ -160,6 +163,11 @@ const cookie = req => {
 const count = (n, max) => Math.min(max, Math.max(0, n | 0));
 const shown = b => ({ paper: cleanPaper(b?.paper), soft: b?.soft === true, looks: count(b?.looks, 2) }); // looks: how many readers could read it
 
+let dress = html => html;
+/** A copy of the channel may say on its page that it is one. @param {(html: string) => string} how */
+export const dressed = how => {
+  dress = how;
+};
 let episode = { at: 0, files: new Set() };
 async function lastNight() {
   // the open show, with the names of its recordings
@@ -355,7 +363,7 @@ async function api(req, res, url) {
     const line = url.searchParams.get('line'),
       id = url.searchParams.get('id'),
       part = url.searchParams.get('part'),
-      seg = onAir.get(id);
+      seg = SECRET ? unseal(id, SECRET) : onAir.get(id);
     const text = line
         ? Object.hasOwn(LINES, line) && LINES[line][url.searchParams.get('n') | 0]
         : seg && Object.hasOwn(seg.lines, part) && seg.lines[part],
@@ -365,7 +373,7 @@ async function api(req, res, url) {
     const t0 = Date.now(),
       note = r => console.log(`voice ${line || part} ${r} ${Date.now() - t0}ms`);
     try {
-      const buf = await audio(text, { keep: Boolean(line), voice });
+      const buf = await audio(text, { keep: Boolean(line), stored: seg?.stored, voice });
       note('ok');
       return send(res, 200, buf, { 'content-type': 'audio/mpeg', 'cache-control': 'private, max-age=3600' });
     } catch (e) {
@@ -415,7 +423,7 @@ async function api(req, res, url) {
     }
     const s = await store.read();
     return send(res, 200, {
-      tasks: s.tasks.map(t => ({ ...t, show: t.show ? air(t.show, t.id) : null })),
+      tasks: s.tasks.map(t => ({ ...t, show: t.show ? air(t.show, t.id, true) : null })),
       log: s.log.slice(-10).reverse(),
       box: { on: Boolean(await ownersBox()), aside: s.box?.aside || [] },
     });
@@ -433,19 +441,17 @@ async function files(req, res, url) {
   else if (!extname(p)) p += '.html';
   // The house reel is also sent to the browser, so a show can start even if this server stops answering.
   const reel = /^house[\\/](house|safety|show|lines|choose|chores|paper|figures|json)\.js$/.exec(p);
-  let f = reel ? join(import.meta.dirname, reel[1] + '.js') : join(PUBLIC, p);
+  const f = reel ? join(import.meta.dirname, reel[1] + '.js') : join(PUBLIC, p);
   if (!reel && !f.startsWith(PUBLIC)) return send(res, 404, { error: 'Not found.' });
   const name = /^voice[\\/]([0-9a-f]{32}\.mp3)$/.exec(p)?.[1];
-  if (name) {
-    if (!episode.at) await lastNight().catch(() => {});
-    if (episode.files.has(name)) f = (await kept(name)) || f;
-  }
+  if (name && !episode.at) await lastNight().catch(() => {});
   try {
-    if (!(await stat(f)).isFile()) throw 0;
+    let out = episode.files.has(name) ? await recorded(name) : null;
+    if (!out && !(await stat(f)).isFile()) throw 0;
     const type = TYPES[extname(f)] || 'application/octet-stream',
       long = /[\\/]?(fonts|vendor|voice)[\\/]/.test(p);
-    let out = await readFile(f);
-    if (p === 'index.html') out = Buffer.from(String(out).replace(START_TAG, () => `<script>${START}</script>`));
+    out ||= await readFile(f);
+    if (p === 'index.html') out = Buffer.from(dress(String(out)).replace(START_TAG, () => `<script>${START}</script>`));
     const h = {
       'content-type': type,
       'cache-control': long ? 'public, max-age=604800' : 'no-cache',

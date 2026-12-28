@@ -59,7 +59,7 @@ export function remember(text, seen = {}) {
 export const shown = t => (t?.paper ? { paper: t.paper, soft: Boolean(t.soft), looks: t.looks || 0 } : {});
 
 /* ---- the owner's list ---- */
-export const OWNER_NOTE = 'This list lives on your Sprite. Justine works on one item every night at two.';
+export const OWNER_NOTE = 'This is your own list, and only your key opens it. Justine works on one item every night at two.';
 /** One press on the owner's list. With no act it only asks for the list. */
 export async function owner(act, data = {}) {
   const j = act ? await post(`/api/owner/${act}`, data, act === 'night' ? 240_000 : 60_000) : await ownersList();
