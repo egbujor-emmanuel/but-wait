@@ -7,8 +7,8 @@ const TOKENS = 'https://api.box.com/oauth2/token',
   REMEMBERED = 600_000,
   A_DAY = 86_400_000;
 
-/** @param {object} o `shelf`: where the permission is kept */
-export function boxLogin({ shelf, secret, id, password, go = fetch, now = Date.now }) {
+/** @param {object} o `shelf`: where the permission is kept. `door`: the address Box sends its answer to, when it can't be this copy's own */
+export function boxLogin({ shelf, secret, id, password, door, go = fetch, now = Date.now }) {
   const kept = shelf('box-login.json', {});
   let last = { at: 0, linked: false };
   async function exchange(fields) {
@@ -40,7 +40,7 @@ export function boxLogin({ shelf, secret, id, password, go = fetch, now = Date.n
     if (!last.at || now() - last.at > REMEMBERED) last = { at: now(), linked: Boolean((await kept.read()).renew) };
     return last.linked;
   }
-  const back = host => `https://${host}/api/box/back`;
+  const back = host => door || `https://${host}/api/box/back`;
   /** Where the owner says yes. Only an owner who is signed in is sent there, and the answer has to carry the same seal. */
   const ask = host =>
     `${ASK}?${new URLSearchParams({ response_type: 'code', client_id: id, redirect_uri: back(host), state: seal({ at: now(), n: randomBytes(9).toString('base64url') }, secret) })}`;

@@ -10,10 +10,17 @@ import { ways } from './ways.js';
 import { shelf, keepIn } from '../server/place.js';
 import { goDirect, ownersBox } from '../server/connectors.js';
 
-const { CHANNEL_SECRET, CRON_SECRET, BOX_CLIENT_ID, BOX_CLIENT_SECRET, ORIGINAL = 'https://but-wait-cakfq.sprites.app' } = process.env;
+const {
+  CHANNEL_SECRET,
+  CRON_SECRET,
+  BOX_CLIENT_ID,
+  BOX_CLIENT_SECRET,
+  BOX_DOOR,
+  ORIGINAL = 'https://but-wait-cakfq.sprites.app',
+} = process.env;
 if (!CHANNEL_SECRET || !CRON_SECRET) throw new Error('CHANNEL_SECRET and CRON_SECRET must be set');
 keepIn(blobPlace(blob));
-const box = boxLogin({ shelf, secret: CHANNEL_SECRET, id: BOX_CLIENT_ID, password: BOX_CLIENT_SECRET });
+const box = boxLogin({ shelf, secret: CHANNEL_SECRET, id: BOX_CLIENT_ID, password: BOX_CLIENT_SECRET, door: BOX_DOOR });
 goDirect(ways(box));
 const { server, dressed } = await import('../server/index.js');
 const { isOwner } = await import('../server/store.js');

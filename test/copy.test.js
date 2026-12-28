@@ -175,6 +175,9 @@ test("the owner's Box is renewed once an hour, and each new key is kept", async 
   const state = new URL(box.ask('x.app')).searchParams.get('state');
   await assert.rejects(box.answered('x.app', 'code', 'made-up'), /did not come from here/);
   await box.answered('x.app', 'code', state);
+  assert.equal(asked[0].redirect_uri, 'https://x.app/api/box/back');
+  const other = boxLogin({ shelf: memory(), secret: 's', id: 'i', password: 'p', door: 'https://app.box.com', go });
+  assert.equal(new URL(other.ask('x.app')).searchParams.get('redirect_uri'), 'https://app.box.com');
   assert.equal(await box.linked(), true);
   assert.equal(await box.token(), 'a1');
   clock += HOUR;
