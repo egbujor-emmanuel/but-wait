@@ -43,8 +43,9 @@ const spriteIsUp = () =>
 const theAlarm = req => same(req.headers.authorization, `Bearer ${CRON_SECRET}`);
 async function night(req, res, url) {
   if (!theAlarm(req)) return say(res, 401, 'Only the alarm clock may do that.');
-  const trigger = url.searchParams.has('rehearsal') ? 'hand' : 'schedule', // a rehearsal is never shown as a night
-    did = await knock({ trigger, box: (await spriteIsUp()) ? null : ownersBox() });
+  const rehearsal = url.searchParams.get('rehearsal'), // 'box' opens the Box as well. A rehearsal is never shown as a night
+    hers = rehearsal !== 'box' && (await spriteIsUp()),
+    did = await knock({ trigger: rehearsal === null ? 'schedule' : 'hand', box: hers ? null : ownersBox() });
   console.log('knock', JSON.stringify(did));
   return say(res, 200, JSON.stringify(did), { 'content-type': 'application/json' });
 }
