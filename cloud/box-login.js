@@ -5,7 +5,7 @@ const TOKENS = 'https://api.box.com/oauth2/token',
   ASK = 'https://account.box.com/api/oauth2/authorize',
   EARLY = 120_000,
   REMEMBERED = 600_000,
-  TEN_MINUTES = 600_000;
+  A_DAY = 86_400_000;
 
 /** @param {object} o `shelf`: where the permission is kept */
 export function boxLogin({ shelf, secret, id, password, go = fetch, now = Date.now }) {
@@ -46,7 +46,7 @@ export function boxLogin({ shelf, secret, id, password, go = fetch, now = Date.n
     `${ASK}?${new URLSearchParams({ response_type: 'code', client_id: id, redirect_uri: back(host), state: seal({ at: now(), n: randomBytes(9).toString('base64url') }, secret) })}`;
   async function answered(host, code, state) {
     const said = unseal(state, secret);
-    if (!said || now() - said.at > TEN_MINUTES || !code) throw new Error('that answer did not come from here');
+    if (!said || now() - said.at > A_DAY || !code) throw new Error('that answer did not come from here');
     await exchange({ grant_type: 'authorization_code', code, redirect_uri: back(host) });
   }
   return { token, linked, ask, answered, ready: Boolean(id && password) };

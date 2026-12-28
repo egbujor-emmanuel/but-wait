@@ -181,6 +181,7 @@ test("the owner's Box is renewed once an hour, and each new key is kept", async 
   assert.deepEqual(await Promise.all([box.token(), box.token()]), ['a2', 'a2']);
   assert.equal(asked.at(-1).refresh_token, 'r1');
   assert.equal(asked.length, 2);
+  clock += 24 * HOUR;
   await assert.rejects(box.answered('x.app', 'code', state), /did not come from here/); // too late by now
 });
 test('without a Box app nothing is asked for', async () => {
