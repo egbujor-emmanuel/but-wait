@@ -4,6 +4,7 @@ import { timingSafeEqual, createHash } from 'node:crypto';
 import * as blob from '@vercel/blob';
 import { blobPlace } from './blob.js';
 import { boxLogin } from './box-login.js';
+import { bring } from './bring.js';
 import { knock } from './night.js';
 import { ways } from './ways.js';
 import { shelf, keepIn } from '../server/place.js';
@@ -17,7 +18,7 @@ goDirect(ways(box));
 const { server, dressed } = await import('../server/index.js');
 const { isOwner } = await import('../server/store.js');
 
-const NOTE = `<p id="copy-note">You are on the stand-by copy of the channel, which works the same nights in case the Sprite is off the air. <a href="${ORIGINAL}">The original is on her Sprite</a>.</p>`;
+const NOTE = `<p id="copy-note">You are on the stand-by copy of the channel, which works the same nights in case the Sprite is off the air. <a href="${ORIGINAL}">The original is on her Sprite</a>, and the first nights in this log were worked there.</p>`;
 dressed(html => html.replace('<div id="episode"', () => `${NOTE}<div id="episode"`));
 
 const hash = s => createHash('sha256').update(String(s)).digest();
@@ -32,10 +33,29 @@ const spriteIsUp = () =>
     async r => r.ok && (await r.json()).ok === true,
     () => false,
   );
-async function night(req, res) {
-  if (!same(req.headers.authorization, `Bearer ${CRON_SECRET}`)) return say(res, 401, 'Only the alarm clock may do that.');
-  const did = await knock({ box: (await spriteIsUp()) ? null : ownersBox() });
+const theAlarm = req => same(req.headers.authorization, `Bearer ${CRON_SECRET}`);
+async function night(req, res, url) {
+  if (!theAlarm(req)) return say(res, 401, 'Only the alarm clock may do that.');
+  const trigger = url.searchParams.has('rehearsal') ? 'hand' : 'schedule', // a rehearsal is never shown as a night
+    did = await knock({ trigger, box: (await spriteIsUp()) ? null : ownersBox() });
   console.log('knock', JSON.stringify(did));
+  return say(res, 200, JSON.stringify(did), { 'content-type': 'application/json' });
+}
+/** Takes over what is on the Sprite's disk. It answers to the same secret as the alarm clock. */
+async function moveIn(req, res) {
+  if (!theAlarm(req)) return say(res, 401, 'Only its owner may do that.');
+  const get = path => fetch(ORIGINAL + path, { signal: AbortSignal.timeout(20_000) }),
+    parts = [];
+  for await (const c of req) parts.push(c);
+  const { episode } = await (await get('/api/episode')).json();
+  const did = await bring(JSON.parse(Buffer.concat(parts)), {
+    voices: Object.values(episode?.voices || {}),
+    fetchVoice: async name => {
+      const r = await get(`/voice/${name}`);
+      if (!r.ok) throw new Error(`a recording is missing: ${r.status}`);
+      return Buffer.from(await r.arrayBuffer());
+    },
+  });
   return say(res, 200, JSON.stringify(did), { 'content-type': 'application/json' });
 }
 const ownerKeyIn = req => {
@@ -67,7 +87,8 @@ export default async function handler(req, res) {
   const url = new URL(req.url, 'http://x');
   delete req.headers['fly-client-ip']; // here anybody could write that
   try {
-    if (url.pathname === '/api/night-shift') return await night(req, res);
+    if (url.pathname === '/api/night-shift') return await night(req, res, url);
+    if (url.pathname === '/api/move-in' && req.method === 'POST') return await moveIn(req, res);
     if (/^\/api\/box\/(?:connect|back)$/.test(url.pathname)) return await boxDoor(req, res, url);
   } catch (e) {
     console.error(url.pathname, e.message);

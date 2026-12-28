@@ -3,7 +3,7 @@ import { withoutPlace } from './heic.js';
 const PIXELS = 3_000_000, // plenty to read a page by, and about 500 KB
   LONGEST = 5000,
   THUMB = 460,
-  MOST = 5_500_000;
+  MOST = 4_400_000; // the smallest limit of the places she runs on
 const TEXT = /\.(?:txt|log|eml|md|csv|json)$/i;
 const say = text => new Error(text);
 

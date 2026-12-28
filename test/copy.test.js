@@ -10,6 +10,7 @@ const { boxLogin } = await import('../cloud/box-login.js');
 const { knock } = await import('../cloud/night.js');
 const { ways } = await import('../cloud/ways.js');
 const { seal, unseal } = await import('../server/seal.js');
+const { bring } = await import('../cloud/bring.js');
 const store = await import('../server/store.js');
 const guests = await import('../server/guests.js');
 
@@ -186,4 +187,28 @@ test('without a Box app nothing is asked for', async () => {
   const box = boxLogin({ shelf: memory(), secret: 's' });
   assert.equal(box.ready, false);
   assert.equal(await box.linked(), false);
+});
+
+test("moving in brings the owner's key, list and nights, and keeps the nights the copy worked itself", async () => {
+  const DAY = 24 * HOUR,
+    line = (at, result) => ({ at, trigger: 'schedule', result, steps: [], left: 0, ms: 1 }),
+    key = 'k'.repeat(32),
+    name = `${'a'.repeat(32)}.mp3`;
+  const theirs = {
+    tasks: [{ id: '1', text: 'post the parcel', status: 'waiting', skips: 0, added: 1, show: null }],
+    log: [line(night - 5 * DAY, 'on the Sprite'), line(night + 60_000, 'the same night on the Sprite')],
+  };
+  const did = await bring({ owner: theirs, key }, { voices: [name, '../../etc/passwd'], fetchVoice: async () => Buffer.from('hello') });
+  const { log, tasks } = await store.read();
+  assert.deepEqual([did.tasks, did.voices], [1, 1]);
+  assert.equal(tasks[0].text, 'post the parcel');
+  assert.equal(await store.isOwner(key), true);
+  assert.equal(log[0].result, 'on the Sprite');
+  assert.ok(!log.some(n => n.result === 'the same night on the Sprite'));
+  await assert.rejects(bring({ owner: {}, key }, { fetchVoice: null }), /not a channel/);
+});
+test('a rehearsal is the whole night, and is never called a scheduled one', async () => {
+  let given;
+  await knock({ now: night, trigger: 'hand', shift: async o => ((given = o), { result: 'show ready' }) });
+  assert.equal(given.trigger, 'hand');
 });
