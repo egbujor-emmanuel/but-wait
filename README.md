@@ -6,7 +6,7 @@ You know that letter you still haven't answered? The job is small. Starting it i
 
 **But Wait starts it for you.** It's a home-shopping channel whose only product is the thing you've been putting off. Type it in, say it, or hold the letter up to the camera, and Justine Time sells it back to you in three easy payments, with the first piece of the work already done. Too expensive? Haggle.
 
-[Watch the channel](https://but-wait-cakfq.sprites.app) (no sign-up), [watch the two-minute film](https://github.com/egbujor-emmanuel/but-wait/releases/download/demo-film/but-wait-demo.mp4) or take the [five-minute tour](JUDGES.md). If the Sprite is off the air, [the stand-by copy](https://but-wait-backup.vercel.app) plays the same channel
+[Watch the channel](https://but-wait-cakfq.sprites.app) (no sign-up), [watch the two-minute film](https://github.com/egbujor-emmanuel/but-wait/releases/download/demo-film/but-wait-demo.mp4) or take the [five-minute tour](JUDGES.md). If the Sprite is off the air, [the stand-by copy](https://but-wait-backup.vercel.app) plays the same channel.
 
 ![Justine Time on the set of But Wait](public/og.png)
 
@@ -163,29 +163,34 @@ Your private channel is at `/my-channel`, and its key is in `/home/sprite/data/o
 
 | File | Job |
 |---|---|
-| `server/safety.js` | Decides what is never sold, before any AI runs |
-| `server/show.js` | The brief for the writer, the checks on what comes back, and the haggling |
-| `server/paper.js` | What she is asked to read, and how two readings are put together |
-| `server/figures.js` | Which amounts, dates and numbers may be stated as fact |
-| `server/chores.js` | The words of ordinary chores, for when no AI is there to understand the sentence |
-| `server/house.js` | The prewritten shows |
-| `server/night.js`, `server/choose.js`, `server/open.js` | The night shift, how it picks a task, and the open show |
-| `server/prepare.js` | Writing one show, reading the gift back as a stranger, and rewriting it |
-| `server/intray.js`, `server/box.js`, `server/word.js` | The owner's in-tray in Box, and the Word files she leaves there |
-| `server/guests.js` | Tasks visitors leave with her: the private link, the seven days, the forgetting |
-| `server/judge.js` | The gate in front of the understudies |
-| `server/connectors.js` | Every call through the Sprite's gateway |
-| `server/store.js`, `server/place.js`, `server/disk.js` | The owner's list, and the disk it is kept on |
-| `cloud` | The stand-by copy: storage, keys and an alarm clock for a machine that is not a Sprite. `scripts/deploy-copy.sh` puts it online |
-| `server/lines.js`, `server/voice.js` | What she says out loud, and in which voice |
-| `public/app.js` | The page: which button does what, and what happens when it opens |
-| `public/start.js` | The first seconds: asks again for whatever didn't arrive, and keeps what was typed or pressed |
-| `public/caller.js` | What you bring her: typed words, your voice, a picture, a PDF |
-| `public/photo.js`, `public/heic.js` | Make a picture smaller in the browser, and take out where and when it was taken |
-| `public/onair.js`, `public/haggle.js`, `public/deal.js` | One show, from the hold music to the two minutes on the clock |
-| `public/overnight.js`, `public/nights.js` | Leaving a task with her, the night shift you can run yourself, and her log |
-| `public/list.js`, `public/rows.js` | The line-up: where it is kept, and how it is drawn |
-| `public/studio.js`, `public/audio.js` | Her voice, the words on screen, and every sound |
-| `public/stage.js`, `public/props.js` | Justine, the set and the products, drawn in SVG |
+| [`server/safety.js`](server/safety.js) | Decides what is never sold, before any AI runs |
+| [`server/show.js`](server/show.js) | The brief for the writer, the checks on what comes back, and the haggling |
+| [`server/paper.js`](server/paper.js) | What she is asked to read, and how two readings are put together |
+| [`server/figures.js`](server/figures.js) | Which amounts, dates and numbers may be stated as fact |
+| [`server/chores.js`](server/chores.js) | The words of ordinary chores, for when no AI is there to understand the sentence |
+| [`server/house.js`](server/house.js) | The prewritten shows |
+| [`server/night.js`](server/night.js), [`server/choose.js`](server/choose.js), [`server/open.js`](server/open.js) | The night shift, how it picks a task, and the open show |
+| [`server/prepare.js`](server/prepare.js) | Writing one show, reading the gift back as a stranger, and rewriting it |
+| [`server/intray.js`](server/intray.js), [`server/box.js`](server/box.js), [`server/word.js`](server/word.js) | The owner's in-tray in Box, and the Word files she leaves there |
+| [`server/guests.js`](server/guests.js) | Tasks visitors leave with her: the private link, the seven days, the forgetting |
+| [`server/judge.js`](server/judge.js) | The gate in front of the understudies |
+| [`server/connectors.js`](server/connectors.js) | Every call through the Sprite's gateway |
+| [`server/store.js`](server/store.js), [`server/place.js`](server/place.js), [`server/disk.js`](server/disk.js) | The owner's list, and the disk it is kept on |
+| [`server/index.js`](server/index.js), [`server/json.js`](server/json.js), [`server/seal.js`](server/seal.js) | The web server, reading an AI's answer safely, and voice ids that can't be forged |
+| [`cloud`](cloud) | The stand-by copy: storage, keys and an alarm clock for a machine that is not a Sprite. `scripts/deploy-copy.sh` puts it online |
+| [`server/lines.js`](server/lines.js), [`server/voice.js`](server/voice.js) | What she says out loud, and in which voice |
+| [`public/app.js`](public/app.js) | The page: which button does what, and what happens when it opens |
+| [`public/start.js`](public/start.js) | The first seconds: asks again for whatever didn't arrive, and keeps what was typed or pressed |
+| [`public/caller.js`](public/caller.js) | What you bring her: typed words, your voice, a picture, a PDF |
+| [`public/photo.js`](public/photo.js), [`public/heic.js`](public/heic.js) | Make a picture smaller in the browser, and take out where and when it was taken |
+| [`public/onair.js`](public/onair.js), [`public/haggle.js`](public/haggle.js), [`public/deal.js`](public/deal.js) | One show, from the hold music to the two minutes on the clock |
+| [`public/overnight.js`](public/overnight.js), [`public/nights.js`](public/nights.js) | Leaving a task with her, the night shift you can run yourself, and her log |
+| [`public/list.js`](public/list.js), [`public/rows.js`](public/rows.js) | The line-up: where it is kept, and how it is drawn |
+| [`public/studio.js`](public/studio.js), [`public/audio.js`](public/audio.js) | Her voice, the words on screen, and every sound |
+| [`public/stage.js`](public/stage.js), [`public/props.js`](public/props.js) | Justine, the set and the products, drawn in SVG |
+| [`public/gift.js`](public/gift.js), [`public/calendar.js`](public/calendar.js) | The free gift with its boxes to fill in, and putting it in your calendar |
+| [`public/live.js`](public/live.js), [`public/page.js`](public/page.js), [`public/mood.js`](public/mood.js), [`public/sprite.js`](public/sprite.js), [`public/ticker.js`](public/ticker.js) | What the page knows, small helpers, when to drop the jokes, asking the Sprite, and the line of text along the bottom |
 
-Built during Hack-mas 2026. MIT licence.
+## Licence
+
+[MIT](LICENSE). Built during Hack-mas 2026.
