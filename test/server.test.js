@@ -286,10 +286,10 @@ test('strange requests get a plain answer', async () => {
     { text: '' },
   );
 });
-test('pages are sent compressed', async () => {
+test('pages are sent compressed, and arrive whole', async () => {
   const r = await fetch(`${base}/app.js`);
   assert.equal(r.headers.get('content-encoding'), 'gzip');
-  assert.match(await r.text(), /makeStage/);
+  assert.equal(await r.text(), readFileSync(new URL('../public/app.js', import.meta.url), 'utf8'));
 });
 test('haggling over the wire works with every service off', async () => {
   const h = await (await post('/api/haggle', { task: 'laundry', excuse: 'too tired', each: 7, round: 1 })).json();

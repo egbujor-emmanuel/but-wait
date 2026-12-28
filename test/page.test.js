@@ -1,6 +1,7 @@
 // The parts of the page that can be checked without a browser.
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
 import { eventFile } from '../public/calendar.js';
 import { withoutPlace } from '../public/heic.js';
 
@@ -78,4 +79,23 @@ test('what a phone adds after the picture goes too, and a file she cannot follow
   assert.ok(text(after).includes('the picture itself'));
   for (const bad of [Buffer.from('not a photo'), photo().subarray(0, 90), photo({ method: 2 }), box('ftyp', Buffer.from('heic'))])
     assert.throws(() => withoutPlace(new Uint8Array(bad)));
+});
+
+/* The browser learns about a file only when it has read the one that asks for it, so the page names them all at the top. */
+const source = path =>
+  readFileSync(
+    new URL(path.startsWith('/house/') ? `..${path.replace('/house/', '/server/')}` : `../public${path}`, import.meta.url),
+    'utf8',
+  );
+/** Every file the page needs before it starts, found by following its imports. */
+function needed(path, seen = new Set()) {
+  if (seen.has(path)) return seen;
+  seen.add(path);
+  for (const [, to] of source(path).matchAll(/^import [^;]*? from '([^']+)'/gm)) needed(new URL(to, `http://x${path}`).pathname, seen);
+  return seen;
+}
+test('every file the page needs is asked for at once, and nothing it does not need', () => {
+  const files = [...needed('/app.js')].filter(f => f !== '/app.js').sort(),
+    named = [...source('/index.html').matchAll(/rel="modulepreload" href="([^"]+)"/g)].map(m => m[1]).sort();
+  assert.deepEqual(named, files);
 });

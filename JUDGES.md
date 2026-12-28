@@ -25,4 +25,4 @@ Everything here works on [the live channel](https://but-wait-cakfq.sprites.app) 
 | A figure only one of the two readers saw is never stated as fact | `compare()` and `vouch()` in `server/figures.js`, and `test/figures.test.js`, which misreads every digit of 12 papers, one at a time |
 | She reads papers correctly | [`evidence/read-papers-2026-12-27.json`](evidence/read-papers-2026-12-27.json): 12 papers we made up, each flat and redrawn as a hurried phone photo, 132 of 132 key figures right. `evidence/read-papers.mjs` runs it again |
 | The AI does not set the price | `cheaper()` in `server/show.js` |
-| The rules hold | `npm test`: 141 tests, no network needed |
+| The rules hold | `npm test`: 142 tests, no network needed |

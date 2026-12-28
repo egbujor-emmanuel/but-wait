@@ -155,7 +155,6 @@ Your private channel is at `/my-channel`, and its key is in `/home/sprite/data/o
 | `server/show.js` | The brief for the writer, the checks on what comes back, and the haggling |
 | `server/paper.js` | What she is asked to read, and how two readings are put together |
 | `server/figures.js` | Which amounts, dates and numbers may be stated as fact |
-| `public/photo.js`, `public/heic.js` | Make a picture smaller in the browser, and take out where and when it was taken |
 | `server/chores.js` | The words of ordinary chores, for when no AI is there to understand the sentence |
 | `server/house.js` | The prewritten shows |
 | `server/night.js`, `server/choose.js`, `server/open.js` | The night shift, how it picks a task, and the open show |
@@ -165,6 +164,13 @@ Your private channel is at `/my-channel`, and its key is in `/home/sprite/data/o
 | `server/judge.js` | The gate in front of the understudies |
 | `server/connectors.js` | Every call through the Sprite's gateway |
 | `server/lines.js`, `server/voice.js` | What she says out loud, and in which voice |
-| `public/stage.js` | Justine and the set, drawn in SVG |
+| `public/app.js` | The page: which button does what, and what happens when it opens |
+| `public/caller.js` | What you bring her: typed words, your voice, a picture, a PDF |
+| `public/photo.js`, `public/heic.js` | Make a picture smaller in the browser, and take out where and when it was taken |
+| `public/onair.js`, `public/haggle.js`, `public/deal.js` | One show, from the hold music to the two minutes on the clock |
+| `public/overnight.js`, `public/nights.js` | Leaving a task with her, the night shift you can run yourself, and her log |
+| `public/list.js`, `public/rows.js` | The line-up: where it is kept, and how it is drawn |
+| `public/studio.js`, `public/audio.js` | Her voice, the words on screen, and every sound |
+| `public/stage.js`, `public/props.js` | Justine, the set and the products, drawn in SVG |
 
 Built during Hack-mas 2026. MIT licence.

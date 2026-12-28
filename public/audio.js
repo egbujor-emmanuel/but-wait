@@ -70,7 +70,7 @@ export function fetchVoice(url, after = null) {
     },
   };
 }
-export const readingTime = text => Math.max(1.9, text.split(/\s+/).length * 0.3 + 0.7);
+const readingTime = text => Math.max(1.9, text.split(/\s+/).length * 0.3 + 0.7);
 
 function wav(samples, rate) {
   const v = new DataView(new ArrayBuffer(44 + samples.length * 2)),

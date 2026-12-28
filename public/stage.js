@@ -100,7 +100,7 @@ ${[-92, 92].map(x => `<g class="ear" transform="translate(${x} 352)"><g><circle 
 </g><g id="arm"><path d="M168 502C222 566 250 556 288 508" fill="none" stroke="${I}" stroke-width="70" stroke-linecap="round" stroke-linejoin="round"/><path d="M168 502C222 566 250 556 288 508" fill="none" stroke="${G}" stroke-width="60" stroke-linecap="round" stroke-linejoin="round"/><path d="M262 486 304 530" stroke="${T}" stroke-width="14" stroke-linecap="round"/>
 <g transform="translate(304 486) rotate(-14)"><path d="M-24 18C-26-6-6-24 12-26L74-32C84-32 84-20 74-18L46-13 82-10C92-8 90 4 80 4L46 3 74 10C82 13 79 23 70 21L38 17C26 34-14 40-24 18Z" fill="${SK}" stroke="${I}" stroke-width="4" stroke-linejoin="round"/><path d="M68-30h13q4 5-4 10l-9 1zM74-9h13q3 6-6 11l-8-1zM66 9l12 4q1 7-8 6l-7-2z" fill="${T}"/></g></g></g>`;
 
-export const SET = `<svg id="set" viewBox="0 0 1200 760" preserveAspectRatio="xMidYMax slice" aria-hidden="true" focusable="false">
+const SET = `<svg id="set" viewBox="0 0 1200 760" preserveAspectRatio="xMidYMax slice" aria-hidden="true" focusable="false">
 <rect y="-400" width="1200" height="1200" fill="#B56A93"/>${curtain}${blocks}
 <g transform="translate(850 372)"><circle r="226" fill="${B}" stroke="${I}" stroke-width="5"/><g id="rays"><circle r="208" fill="${G}"/>${range(
   16,
