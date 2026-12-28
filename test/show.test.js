@@ -276,32 +276,31 @@ test('a slow, broken or silent writer is overtaken by the next one', async () =>
 });
 test('once there is an answer, nobody else is asked', async () => {
   const asked = [],
-    later = (ms, f) => new Promise((ok, no) => setTimeout(() => f(ok, no), ms)),
-    fine = '{"mode":"show","readable":true,"what":"bill","task":"pay it","facts":[],"text":"x"}';
+    fine = '{"mode":"show","readable":true,"what":"bill","task":"pay it","facts":[],"text":"x"}',
+    quick = async () => fine;
   const spare = name => async () => {
     asked.push(name);
     return fine;
   };
-  const slow = () => later(60, (_, no) => no(new Error('too late')));
-  const won = await race(
-    [
-      ['slow', slow],
-      ['quick', () => later(1, ok => ok(fine))],
-      ['spare writer', spare('writer')],
-    ],
-    { headStart: 25 },
-  );
+  let giveUp; // the slow one is still thinking when the answer comes, and fails after it
+  const slow = () => new Promise((_, no) => (giveUp = () => no(new Error('too late'))));
+  const writers = [
+    ['slow', slow],
+    ['quick', quick],
+    ['spare writer', spare('writer')],
+  ];
+  const won = await race(writers, { headStart: 25 });
   assert.equal(won.by, 'quick');
-  const seen = await lookTwice(
-    [
-      ['quick', () => later(1, ok => ok(fine))],
-      ['slow', slow],
-      ['spare reader', spare('reader')],
-    ],
-    { patience: 5 },
-  );
+  giveUp();
+  const readers = [
+    ['quick', quick],
+    ['slow', slow],
+    ['spare reader', spare('reader')],
+  ];
+  const seen = await lookTwice(readers, { patience: 5 });
   assert.equal(seen.length, 1);
-  await new Promise(r => setTimeout(r, 90));
+  giveUp();
+  await new Promise(r => setTimeout(r, 60)); // past the moment the next one would have started
   assert.deepEqual(asked, []);
 });
 test('a broken answer is never quoted in an error, because it may hold what the viewer typed', async () => {

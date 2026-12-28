@@ -1,6 +1,7 @@
 import { makeStage } from './stage.js';
 import { LINES, parts, voiceFor, recording } from '/house/lines.js';
 import { triage as decide, isStop, STOP, ordinary } from '/house/safety.js';
+import { heading } from '/house/paper.js';
 const triage = t => {
   const k = decide(t);
   return k === 'quiet' ? 'gentle' : k;
@@ -328,7 +329,7 @@ async function ownSample(task) {
   ]);
   return finish(task, { ...houseShow('parking fine'), gift }, 'house');
 }
-const shown = t => (t?.paper ? { paper: t.paper, soft: Boolean(t.soft) } : {}); // what she read, sent along with the task it belongs to
+const shown = t => (t?.paper ? { paper: t.paper, soft: Boolean(t.soft), looks: t.looks || 0 } : {}); // what she read, sent along with the task it belongs to
 async function getShow(task, item) {
   const { skips = 0, last = '' } = item || {};
   if (up === false) await Promise.race([knock(), wait(2500)]); // she may be back; if not, tonight's show comes from this page
@@ -465,9 +466,11 @@ async function air(task, id, ready = null, voices = null) {
 }
 /* ---- what she read on it: shown while she writes, and kept with the gift, so a wrong reading is caught ---- */
 const pictures = new Map(); // only in this tab, only until it closes
-function factList(ul, item) {
+/** A paper that came by another road, such as the owner's Box, has its facts at the top: a line to say what it is, then one for each. */
+const factsOf = item => item?.facts || (item?.paper ? heading(item.paper).split('\n').slice(1) : []);
+function factList(ul, facts) {
   ul.replaceChildren(
-    ...(item?.facts || []).map(f => {
+    ...facts.map(f => {
       const li = document.createElement('li');
       li.textContent = f.replace(/\(\?\)/g, ' (check this one)');
       return li;
@@ -475,15 +478,17 @@ function factList(ul, item) {
   );
 }
 function drawFacts(item) {
-  factList($('item-facts'), item);
-  $('item-facts').hidden = !item?.facts?.length;
+  const facts = factsOf(item);
+  factList($('item-facts'), facts);
+  $('item-facts').hidden = !facts.length;
 }
 function drawRead(item) {
-  const box = $('gift-read');
-  factList(box.querySelector('ul'), item);
+  const box = $('gift-read'),
+    facts = factsOf(item);
+  factList(box.querySelector('ul'), facts);
   box.querySelector('summary').textContent =
     item?.looks === 2 ? 'What she read on it, twice to be sure' : 'What she read on it. Check it against yours';
-  box.hidden = !item?.facts?.length;
+  box.hidden = !facts.length;
 }
 let mine = {}; // the viewer's own name, typed once and offered in the next gift until the page closes
 function fill(s) {
@@ -761,7 +766,7 @@ async function start(task, seen, picture, ready = null) {
   held = null;
   note('');
   if (OWNER) {
-    await owner('add', { text: task, paper: seen.paper, soft: seen.soft });
+    await owner('add', { text: task, paper: seen.paper, soft: seen.soft, looks: seen.looks });
     idle('listed');
     return;
   }
@@ -995,9 +1000,10 @@ function pass() {
 }
 
 /* ---- leaving one with her overnight: the only time a visitor's task is kept on her Sprite ---- */
+let shift = [1, 0]; // when she gets up, in hours and minutes UTC. Her own log puts it right, whatever timezone her owner is in
 const nextShift = () => {
   const d = new Date();
-  d.setUTCHours(1, 0, 0, 0);
+  d.setUTCHours(...shift, 0, 0);
   if (d <= Date.now()) d.setUTCDate(d.getUTCDate() + 1);
   return d;
 };
@@ -1093,7 +1099,7 @@ function tonightScreen(key, g) {
     stopScreen(g.show);
     return;
   }
-  const id = list.find(t => t.tonight === key)?.id || remember(g.task, g.paper ? { paper: g.paper, soft: g.soft } : {}),
+  const id = list.find(t => t.tonight === key)?.id || remember(g.task, g.paper ? { paper: g.paper, soft: g.soft, looks: g.looks } : {}),
     soft = heavy({ text: g.task }) || g.show?.mode === 'gentle';
   patch(id, () => ({ tonight: key, show: g.show, skips: g.skips }));
   state('tonight', soft ? 'gentle' : '');
@@ -1329,6 +1335,8 @@ async function nights() {
       tb.replaceChildren(row(['Tonight', 'Her first shift starts at two in the morning.', '']));
       return;
     }
+    const last = new Date(j.nights[0].at);
+    shift = [last.getUTCHours(), last.getUTCMinutes()];
     tb.replaceChildren(
       ...j.nights
         .slice(0, 7)

@@ -1,8 +1,8 @@
 import test, { before, after } from 'node:test';
 import assert from 'node:assert/strict';
-import { mkdtempSync, readdirSync, readFileSync } from 'node:fs';
+import { mkdtempSync, readdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
-import { join } from 'node:path';
+import { dirname, join } from 'node:path';
 const dir = mkdtempSync(join(tmpdir(), 'butwait-'));
 process.env.DATA_DIR = dir;
 const { server } = await import('../server/index.js');
@@ -418,6 +418,21 @@ test('a new Sprite has the key to its channel as soon as she is on air', async (
     assert.match(readFileSync(join(fresh, 'owner.key'), 'utf8'), /^[\w-]{32}$/);
   } finally {
     child.kill();
+  }
+});
+test('a key file that was cut off before the key was in it is made again, whole', async () => {
+  const file = join(mkdtempSync(join(tmpdir(), 'butwait-key-')), 'owner.key');
+  process.env.DATA_DIR = dirname(file);
+  try {
+    writeFileSync(file, '');
+    const key = await store.ownerKey();
+    assert.match(key, /^[\w-]{32}$/);
+    assert.equal(readFileSync(file, 'utf8'), key);
+    assert.equal(await store.ownerKey(), key); // and it stays the same from then on
+    assert.equal(await store.isOwner(key), true);
+    assert.deepEqual(readdirSync(dirname(file)), ['owner.key']);
+  } finally {
+    process.env.DATA_DIR = dir;
   }
 });
 test('a crisis is never put in the queue, and one person cannot fill it', async () => {

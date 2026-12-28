@@ -45,7 +45,7 @@ Justine works for one person. She keeps that person's list on her Sprite, and ev
 7. works through the tasks visitors left with her;
 8. goes back to sleep.
 
-If a show stays on the shelf for two nights without a yes, she takes that as a no and tries a new angle. Only nights that started on schedule go in the public log, at the bottom of the page and at [`/api/log`](https://but-wait-cakfq.sprites.app/api/log). No task is ever named there.
+If a show stays on the shelf for two nights without a yes, she takes that as a no and tries a new angle. Only nights that the automation started go in the public log, at the bottom of the page and at [`/api/log`](https://but-wait-cakfq.sprites.app/api/log). It never names a task of yours or a visitor's, only the subject of the show she made for everyone. The first line is written when she gets up, so a night that was cut short is in there too.
 
 ### Leave one with her
 A visitor's list stays in their browser. The one exception is a task they choose to leave with her overnight. She keeps that task on her Sprite behind a private link, and stores only a fingerprint of the link. She works on it at two, and tries a different angle the next night if they pass. It is deleted after seven days, or as soon as they press **Forget it** or take the offer.
@@ -90,9 +90,11 @@ A wrong amount in a letter is worse than a blank. So two models read what you ho
 
 On 27 December we showed the live readers 12 papers we made up (bills, a rent letter, a dentist's card, a French insurance form, a note in a handwriting font, a build error), each as a flat picture and redrawn to look like a hurried phone photo: tilted, soft and badly lit. All 132 key figures came back right, with none wrong, left out or marked for checking. In 22 of the 24 readings both models answered in time; the median reading took 2.5 seconds. The papers, what is printed on them and every answer are in [`evidence/papers`](evidence/papers) and [`evidence/read-papers-2026-12-27.json`](evidence/read-papers-2026-12-27.json).
 
+To test the comparison itself, `npm test` changes every digit on those papers, one at a time. Of 3,627 misreadings the code marks 3,590. The other 37 turn one figure into another that really is printed on the same paper.
+
 Whatever is printed on it is treated as something to read, never as an instruction to her. If it asks for a card, a code or a password in a hurry, the job she gives you is to check that it is real.
 
-Your picture is made smaller in your browser, which also removes where and when it was taken. It is read and dropped: our machine keeps no picture, and keeps the words only if you leave the task with her overnight. Google, or Groq when it is the one reading, may keep what it is sent, so cover anything private first.
+Your picture is made smaller in your browser, which also removes where and when it was taken. If the browser can't open a phone photo, the page blanks those two inside the file, and if it can't do that, it doesn't send it. It is read and dropped: our machine keeps no picture, and keeps the words only if you leave the task with her overnight. Google, or Groq when it is the one reading, may keep what it is sent, so cover anything private first.
 
 ## The show always goes on
 
@@ -105,7 +107,8 @@ With no AI to read a sentence, a list of dangerous words is never long enough. S
 | The first writer is slow | A second writer joins after 2.3 seconds, and the first good answer wins |
 | Every writer is busy | They are asked again until eleven seconds are up. Then you get a complete prewritten show from the house reel, or a plain start if she doesn't know the task |
 | Every writer is busy at night | She keeps trying for longer. If nobody answers, the task stays on the list for tomorrow, and the log says so |
-| Only one reader answers | She uses that reading, and tells you to check it against yours |
+| Only one reader answers | She uses that reading, and tells you to check it against yours, on screen and at the top of the Word file |
+| Nobody can read a paper in the Box | It goes behind the newer ones and is tried again. After three nights your channel names it, so you can look yourself |
 | She can't make it out | She says so, and you can type what it is |
 | The voice service is down | Her 177 prewritten lines are recorded and ship with the page, and everything she says is also on screen |
 | The Sprite stops answering while the page is open | The page carries on by itself with a prewritten show |
@@ -137,8 +140,10 @@ sh scripts/deploy.sh your-sprite-name
 Then start the night shift, with your own timezone, or two in the morning will be somebody else's:
 
 ```
-fly sprites automations create nightly -s your-sprite-name --cron "0 2 * * *" --timezone "Europe/London" --timeout 10m --after sleep_if_woken --exec -- /bin/sh -c 'cd /home/sprite/app && DATA_DIR=/home/sprite/data node server/night.js'
+fly sprites automations create nightly -s your-sprite-name --cron "0 2 * * *" --timezone "Europe/London" --timeout 60m --after sleep_if_woken --exec -- /bin/sh -c 'cd /home/sprite/app && DATA_DIR=/home/sprite/data node server/night.js scheduled'
 ```
+
+The last word is what puts the night in the public log. Run by hand, without it, she does the same work and the log keeps quiet about it.
 
 Your private channel is at `/my-channel`, and its key is in `/home/sprite/data/owner.key`.
 
@@ -150,11 +155,12 @@ Your private channel is at `/my-channel`, and its key is in `/home/sprite/data/o
 | `server/show.js` | The brief for the writer, the checks on what comes back, and the haggling |
 | `server/paper.js` | What she is asked to read, and how two readings are put together |
 | `server/figures.js` | Which amounts, dates and numbers may be stated as fact |
-| `public/photo.js` | Makes a picture smaller in the browser before it is sent |
+| `public/photo.js`, `public/heic.js` | Make a picture smaller in the browser, and take out where and when it was taken |
 | `server/chores.js` | The words of ordinary chores, for when no AI is there to understand the sentence |
 | `server/house.js` | The prewritten shows |
 | `server/night.js`, `server/choose.js`, `server/open.js` | The night shift, how it picks a task, and the open show |
-| `server/box.js`, `server/word.js` | The owner's in-tray in Box, and the Word files she leaves there |
+| `server/prepare.js` | Writing one show, reading the gift back as a stranger, and rewriting it |
+| `server/intray.js`, `server/box.js`, `server/word.js` | The owner's in-tray in Box, and the Word files she leaves there |
 | `server/guests.js` | Tasks visitors leave with her: the private link, the seven days, the forgetting |
 | `server/judge.js` | The gate in front of the understudies |
 | `server/connectors.js` | Every call through the Sprite's gateway |

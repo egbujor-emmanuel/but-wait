@@ -134,17 +134,16 @@ export const missedPaper = ({ id, name }) =>
 export const log = entry => update(s => ({ ...s, log: [...s.log.filter(n => n.at !== entry.at), entry].slice(-200) }));
 export const setEpisode = episode => update(s => ({ ...s, episodes: [...(s.episodes || []), episode].slice(-14) }));
 
+/** The key to the owner's channel. The first call makes it, beside its place and then moved there, so nobody ever reads half a key. */
 export async function ownerKey() {
-  const f = join(dir(), 'owner.key');
-  try {
-    return (await readFile(f, 'utf8')).trim();
-  } catch (e) {
-    if (e.code !== 'ENOENT') throw e;
-    const k = randomBytes(24).toString('base64url');
-    await mkdir(dir(), { recursive: true });
-    await writeFile(f, k, { mode: 0o600 });
-    return k;
-  }
+  const file = join(dir(), 'owner.key');
+  const kept = await readFile(file, 'utf8').catch(e => (e.code === 'ENOENT' ? '' : Promise.reject(e)));
+  if (kept.trim()) return kept.trim();
+  const part = `${file}.${randomUUID()}.part`;
+  await mkdir(dir(), { recursive: true });
+  await writeFile(part, randomBytes(24).toString('base64url'), { mode: 0o600 });
+  await rename(part, file);
+  return (await readFile(file, 'utf8')).trim();
 }
 const h = s => createHash('sha256').update(String(s)).digest();
 export const isOwner = async key => Boolean(key) && timingSafeEqual(h(key), h(await ownerKey()));

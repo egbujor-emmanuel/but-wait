@@ -73,7 +73,7 @@ export function agree(readings) {
   const [a, b] = clear,
     sure = b ? t => compare(t, words(b)) : t => t,
     facts = a.facts.map(sure),
-    paper = cleanPaper([[a.what, ...facts].join('\n'), sure(a.text)].join('\n\n'));
+    paper = cleanPaper([[a.what || 'a paper', ...facts].join('\n'), sure(a.text)].join('\n\n')); // the first line always says what it is
   return { mode: tone(paper, LEVELS[worst]), what: a.what, task: a.task || b?.task || '', facts, paper, looks: clear.length };
 }
 /** How careful to be with it. The rules in code can only make it more careful, never less. */
