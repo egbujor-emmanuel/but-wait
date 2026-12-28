@@ -212,3 +212,14 @@ test('a rehearsal is the whole night, and is never called a scheduled one', asyn
   await knock({ now: night, trigger: 'hand', shift: async o => ((given = o), { result: 'show ready' }) });
   assert.equal(given.trigger, 'hand');
 });
+
+test('with no reserve writers, a quick one that refused or stalled is asked a second time before anything prewritten is played', async () => {
+  const { race, withReserves } = await import('../server/connectors.js');
+  let asked = 0;
+  const writers = [
+    ['quick', async () => (asked++ ? 'the show' : Promise.reject(new Error('answered 503')))],
+    ['stalled', () => new Promise(() => {})],
+  ];
+  const { raw, by } = await race(withReserves(writers), { headStart: 15 });
+  assert.deepEqual([raw, by, asked], ['the show', 'quick', 2]);
+});

@@ -184,7 +184,12 @@ async function groq(model, system, prompt, schema, ms, { file, temperature = 1, 
 const RESERVES = GROQ_MODELS.map(m => [m, (system, prompt, schema, ms) => groq(m, system, prompt, schema, ms)]);
 const WRITERS = MODELS.map(m => [m, (...a) => gemini(m, ...a)]);
 const NIGHT_WRITERS = NIGHT_MODELS.map(m => [m, (...a) => gemini(m, ...a, 'low')]);
-const withReserves = (writers, weigh) => inOrder([...writers, ...(weigh ? RESERVES.map(([by, fn]) => [by, heldTo(weigh, fn)]) : RESERVES)]);
+const QUICK = 2;
+/** Who is asked, and in what order. The quick ones come round again at the end: a refusal or a stall is often over in a second or two. */
+export const withReserves = (writers, weigh) => [
+  ...inOrder([...writers, ...(weigh ? RESERVES.map(([by, fn]) => [by, heldTo(weigh, fn)]) : RESERVES)]),
+  ...writers.slice(0, QUICK),
+];
 // One verdict for each task, however many writers ask for it. A line made only of ordinary chore words doesn't need one.
 function weighing(task, { excuse = '', paper = '' } = {}) {
   let said;
