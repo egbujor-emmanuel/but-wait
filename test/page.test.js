@@ -99,25 +99,39 @@ test('every file the page needs is asked for at once, and nothing it does not ne
   const files = [...needed('/app.js')].filter(f => f !== '/app.js').sort(),
     named = [...source('/index.html').matchAll(/rel="modulepreload" href="([^"]+)"/g)].map(m => m[1]).sort();
   assert.deepEqual(named, files);
-  assert.equal(source('/index.html').match(/<script[^>]*src="([^"]+)"/)[1], '/start.js', 'the one that watches over the rest comes first');
 });
 
 /* The first seconds of the page, with just enough of a browser around them. */
-function opening(kept = {}, { storage = true } = {}) {
+function opening(kept = {}, { storage = true, connected = true, dressed = true } = {}) {
   const heard = {},
     later = [],
-    seen = { reloads: 0, clicks: [], kept: { ...kept } },
+    seen = { reloads: 0, clicks: [], kept: { ...kept }, connected },
     task = { value: '' },
     note = { textContent: '' },
     buttons = ['go', 'idea'].map(id => ({ id, click: () => seen.clicks.push(id), closest: () => buttons.find(b => b.id === id) }));
   const blocked = () => {
     throw new Error('storage is blocked');
   };
+  const sheet = {
+    get cssRules() {
+      if (!dressed) throw new Error('SecurityError'); // what Chrome says of a style sheet that never came
+      return [{}];
+    },
+  };
   runInNewContext(readFileSync(new URL('../public/start.js', import.meta.url), 'utf8'), {
     addEventListener: (type, f) => (heard[type] = f),
-    setTimeout: (f, ms) => ms < 10_000 && later.push(f),
+    setTimeout: (f, ms) => ms < 30_000 && later.push(f),
+    fetch: async () => {
+      if (!seen.connected) throw new TypeError('Failed to fetch');
+      return { ok: true };
+    },
+    AbortSignal,
     location: { reload: () => seen.reloads++ },
-    document: { getElementById: id => ({ task, 'call-note': note })[id], querySelectorAll: () => buttons },
+    document: {
+      getElementById: id => ({ task, 'call-note': note })[id],
+      querySelectorAll: () => buttons,
+      querySelector: () => ({ sheet }),
+    },
     sessionStorage: storage
       ? {
           getItem: k => seen.kept[k] ?? null,
@@ -126,62 +140,88 @@ function opening(kept = {}, { storage = true } = {}) {
         }
       : { getItem: blocked, setItem: blocked, removeItem: blocked },
   });
-  const pause = () => later.splice(0).forEach(f => f());
+  const settled = () => new Promise(r => setImmediate(r));
   return {
     seen,
     task,
     note,
     buttons,
-    pause,
-    happens: (type, e = {}) => heard[type]({ preventDefault: () => (seen.stopped = true), ...e }),
+    async pause() {
+      for (const f of later.splice(0)) f();
+      await settled();
+    },
+    async happens(type, e = {}) {
+      heard[type]({ preventDefault: () => (seen.stopped = true), ...e });
+      await settled();
+    },
   };
 }
-test('a page whose files did not all arrive is asked for again, three times at most, and keeps what was typed', () => {
+test('a page whose files did not all arrive is asked for again, three times at most, and keeps what was typed', async () => {
   let kept = {};
   for (let n = 0; n < 3; n++) {
     const page = opening(kept);
     if (n) assert.equal(page.task.value, 'cancel the gym', 'still in the box after a new start');
-    page.happens('load');
+    await page.happens('load');
     assert.equal(page.seen.reloads, 0, 'after a moment, not at once');
     page.task.value = 'cancel the gym'; // typed in that moment, and kept all the same
-    page.pause();
+    await page.pause();
     assert.equal(page.seen.reloads, 1);
     kept = page.seen.kept;
   }
-  const last = opening(kept);
-  last.happens('load');
-  last.pause();
-  assert.equal(last.seen.reloads, 0, 'it does not go on for ever');
-  assert.match(last.note.textContent, /reload/i);
-  const blocked = opening({}, { storage: false });
-  blocked.happens('load');
-  blocked.pause();
-  assert.equal(blocked.seen.reloads, 0, 'with nowhere to count, it says so and leaves it at that');
-  assert.match(blocked.note.textContent, /reload/i);
+  for (const last of [opening(kept), opening({}, { storage: false })]) {
+    await last.happens('load');
+    await last.pause();
+    assert.equal(last.seen.reloads, 0, 'it does not go on for ever, and with nowhere to count it does not begin');
+    assert.match(last.note.textContent, /reload/i);
+  }
 });
-test('a button pressed before the page is ready does its job once it is', () => {
+test('without a connection the page stays where it is, and starts again when there is one', async () => {
+  const page = opening({}, { connected: false });
+  await page.happens('load');
+  for (let n = 0; n < 4; n++) await page.pause();
+  assert.equal(page.seen.reloads, 0, "a new start would only bring up the browser's own error page");
+  page.seen.connected = true;
+  await page.pause();
+  assert.equal(page.seen.reloads, 1);
+});
+test('a page that works but came without its style sheet is asked for again too, and not for ever', async () => {
+  let kept = {},
+    reloads = 0;
+  for (let n = 0; n < 6; n++) {
+    const page = opening(kept, { dressed: false });
+    await page.happens('started');
+    await page.happens('load');
+    await page.pause();
+    reloads += page.seen.reloads;
+    kept = page.seen.kept;
+  }
+  assert.equal(reloads, 3);
+});
+test('a button pressed before the page is ready does its job once it is', async () => {
   const page = opening();
-  page.happens('click', { target: page.buttons[0] });
-  page.happens('submit');
+  await page.happens('click', { target: page.buttons[0] });
+  await page.happens('submit');
   assert.ok(page.seen.stopped, 'the browser does not send the form away');
   assert.deepEqual(page.seen.clicks, []);
-  page.happens('started');
+  await page.happens('started');
   assert.deepEqual(page.seen.clicks, ['go']);
-  assert.deepEqual(page.seen.kept, {}, 'nothing is left behind');
-  page.happens('load');
-  page.pause();
+  await page.happens('load');
+  await page.pause();
   assert.equal(page.seen.reloads, 0, 'a page that has started is left alone');
+  assert.deepEqual(page.seen.kept, {}, 'nothing is left behind');
   const slow = opening();
-  slow.happens('load');
-  slow.happens('started');
-  slow.pause();
+  await slow.happens('load');
+  await slow.happens('started');
+  await slow.pause();
   assert.equal(slow.seen.reloads, 0, 'and so is one that starts in the last moment');
   const early = opening();
   early.task.value = 'call my aunt';
-  early.happens('click', { target: early.buttons[1] });
-  early.happens('load');
-  early.pause();
+  await early.happens('click', { target: early.buttons[1] });
+  await early.happens('load');
+  await early.pause();
+  early.task.value = 'call my aunt back'; // the old page is still there until the new one comes
+  await early.happens('pagehide');
   const again = opening(early.seen.kept);
-  again.happens('started');
-  assert.deepEqual([again.task.value, again.seen.clicks], ['call my aunt', ['idea']], 'even across a new start');
+  await again.happens('started');
+  assert.deepEqual([again.task.value, again.seen.clicks], ['call my aunt back', ['idea']], 'even across a new start');
 });

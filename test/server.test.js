@@ -1,5 +1,6 @@
 import test, { before, after } from 'node:test';
 import assert from 'node:assert/strict';
+import { createHash } from 'node:crypto';
 import { mkdtempSync, readdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
@@ -285,6 +286,23 @@ test('strange requests get a plain answer', async () => {
     await (await fetch(`${base}/api/call`, { method: 'POST', headers: { 'content-type': 'audio/webm' }, body: Buffer.alloc(900) })).json(),
     { text: '' },
   );
+});
+test('what watches over the page is sent inside it, and is the only script the page may carry itself', async () => {
+  const r = await fetch(`${base}/`),
+    inside = [...(await r.text()).matchAll(/<script(?![^>]*\bsrc=)[^>]*>([^]*?)<\/script>/g)].map(m => m[1]),
+    own = readFileSync(new URL('../public/start.js', import.meta.url), 'utf8').replace(/\r\n/g, '\n');
+  assert.deepEqual(inside, [own]);
+  const allowed = /script-src ([^;]+)/.exec(r.headers.get('content-security-policy'))?.[1];
+  assert.equal(allowed, `'self' 'sha256-${createHash('sha256').update(own).digest('base64')}'`);
+});
+test('a file the browser already has is not sent again', async () => {
+  const first = await fetch(`${base}/app.js`),
+    tag = first.headers.get('etag');
+  assert.ok(tag);
+  const second = await fetch(`${base}/app.js`, { headers: { 'if-none-match': tag } });
+  assert.equal(second.status, 304);
+  assert.equal(await second.text(), '');
+  assert.equal((await fetch(`${base}/app.js`, { headers: { 'if-none-match': 'W/"an older one"' } })).status, 200);
 });
 test('pages are sent compressed, and arrive whole', async () => {
   const r = await fetch(`${base}/app.js`);

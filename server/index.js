@@ -1,7 +1,7 @@
 import http from 'node:http';
 import { readFile, stat } from 'node:fs/promises';
 import { join, extname, normalize } from 'node:path';
-import { randomUUID } from 'node:crypto';
+import { createHash, randomUUID } from 'node:crypto';
 import { gzip } from 'node:zlib';
 import { promisify } from 'node:util';
 import { makeShow, makeHaggle, cleanTask, quietShow } from './show.js';
@@ -31,12 +31,24 @@ const TYPES = {
   '.txt': 'text/plain; charset=utf-8',
   '.mp3': 'audio/mpeg',
 };
+// What watches over the page's first seconds is sent inside the page, so it can't go missing. It is the only script the page may carry itself.
+const START = (await readFile(join(PUBLIC, 'start.js'), 'utf8')).replace(/\r\n/g, '\n'),
+  START_TAG = '<script src="/start.js"></script>';
 const HEAD = {
   'x-content-type-options': 'nosniff',
   'referrer-policy': 'no-referrer',
   'permissions-policy': 'camera=(), geolocation=(), microphone=(self)',
-  'content-security-policy':
-    "default-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; media-src 'self' blob:; object-src 'none'; base-uri 'none'; frame-ancestors 'none'; form-action 'self'",
+  'content-security-policy': [
+    "default-src 'self'",
+    `script-src 'self' 'sha256-${createHash('sha256').update(START).digest('base64')}'`,
+    "style-src 'self' 'unsafe-inline'",
+    "img-src 'self' data:",
+    "media-src 'self' blob:",
+    "object-src 'none'",
+    "base-uri 'none'",
+    "frame-ancestors 'none'",
+    "form-action 'self'",
+  ].join('; '),
 };
 
 const zip = promisify(gzip),
@@ -433,7 +445,14 @@ async function files(req, res, url) {
     const type = TYPES[extname(f)] || 'application/octet-stream',
       long = /[\\/]?(fonts|vendor|voice)[\\/]/.test(p);
     let out = await readFile(f);
-    const h = { 'content-type': type, 'cache-control': long ? 'public, max-age=604800' : 'no-cache', vary: 'accept-encoding' };
+    if (p === 'index.html') out = Buffer.from(String(out).replace(START_TAG, () => `<script>${START}</script>`));
+    const h = {
+      'content-type': type,
+      'cache-control': long ? 'public, max-age=604800' : 'no-cache',
+      etag: `W/"${createHash('sha256').update(out).digest('base64url').slice(0, 20)}"`,
+      vary: 'accept-encoding',
+    };
+    if (req.headers['if-none-match'] === h.etag) return send(res, 304, null, h);
     if (out.length > 900 && ZIPS.test(type) && /\bgzip\b/.test(req.headers['accept-encoding'] || '')) {
       out = await zip(out);
       h['content-encoding'] = 'gzip';

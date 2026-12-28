@@ -15,7 +15,7 @@
 <link rel="preload" href="/fonts/caprasimo-latin-400-normal.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="stylesheet" href="/app.css">
 <link rel="modulepreload" href="/live.js"><link rel="modulepreload" href="/page.js"><link rel="modulepreload" href="/mood.js"><link rel="modulepreload" href="/sprite.js"><link rel="modulepreload" href="/list.js"><link rel="modulepreload" href="/stage.js"><link rel="modulepreload" href="/props.js"><link rel="modulepreload" href="/audio.js"><link rel="modulepreload" href="/studio.js"><link rel="modulepreload" href="/gift.js"><link rel="modulepreload" href="/onair.js"><link rel="modulepreload" href="/haggle.js"><link rel="modulepreload" href="/calendar.js"><link rel="modulepreload" href="/overnight.js"><link rel="modulepreload" href="/deal.js"><link rel="modulepreload" href="/photo.js"><link rel="modulepreload" href="/heic.js"><link rel="modulepreload" href="/caller.js"><link rel="modulepreload" href="/nights.js"><link rel="modulepreload" href="/rows.js"><link rel="modulepreload" href="/ticker.js"><link rel="modulepreload" href="/house/lines.js"><link rel="modulepreload" href="/house/safety.js"><link rel="modulepreload" href="/house/chores.js"><link rel="modulepreload" href="/house/paper.js"><link rel="modulepreload" href="/house/figures.js"><link rel="modulepreload" href="/house/json.js">
-<script type="module" src="/start.js"></script><script src="/vendor/gsap.min.js" defer></script><script src="/vendor/lenis.min.js" defer></script><script type="module" src="/app.js"></script>
+<script src="/vendor/gsap.min.js" defer></script><script src="/vendor/lenis.min.js" defer></script><script type="module" src="/app.js"></script>
 </head>
 <body data-state="idle">
 <a class="skip" href="#lineup">Skip to your line-up</a>
@@ -34,6 +34,7 @@
       <p class="hint">Or sell me one of these:</p>
       <p id="ideas" class="ideas"><button type="button">reply to that email</button> <button type="button">cancel the gym</button> <button type="button">do my taxes</button> <button type="button">fix the dripping tap</button> <button id="sample" type="button">our own parking fine</button></p>
     </form>
+    <script src="/start.js"></script>
     <div id="offer" hidden>
       <p class="item">Item <span id="item-no"></span></p>
       <h2 id="item-name" tabindex="-1"></h2>
