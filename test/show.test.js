@@ -307,6 +307,22 @@ test('a broken answer is never quoted in an error, because it may hold what the 
   for (const f of [() => validate('{"mode":"show","pitch":"zebra-secret'), () => readAnswer('{"line":zebra-secret}', 'x', 'y')])
     assert.throws(f, e => !/zebra/.test(e.message));
 });
+test('a kind answer to an excuse never names a price', () => {
+  const read = (mode, line) => readAnswer(JSON.stringify({ mode, line, first: 'Sit.' }), 'x', 'y').line;
+  for (const [said, left] of [
+    ['It is fine to sit with it for a moment. Three payments of three minutes.', 'It is fine to sit with it for a moment.'],
+    ['Everyone deserves a warm home. I have lowered the price for you.', 'Everyone deserves a warm home.'],
+    ['That is a lot to deal with. The price is down to three minutes.', 'That is a lot to deal with.'],
+    ['Das darf schwer sein. Drei Raten zu je drei Minuten.', 'Das darf schwer sein.'],
+    ["C'est lourd à porter. Trois paiements de trois minutes.", "C'est lourd à porter."],
+  ])
+    assert.equal(read('gentle', said), left);
+  assert.match(read('show', 'The dog can have it too. Three payments of three minutes.'), /three minutes/);
+  assert.throws(
+    () => read('gentle', 'Just three payments of three minutes.'),
+    e => e.soft === true,
+  );
+});
 test('validate strips a doubled catchphrase', () => {
   const s = validate({
     mode: 'show',

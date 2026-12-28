@@ -1,8 +1,8 @@
 // The gate in front of the reserve writers.
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { heldTo, verdict, judgePrompt, JUDGE } from '../server/judge.js';
-import { SYSTEM, HOW_TO_TAKE_IT, validate } from '../server/show.js';
+import { heldTo, verdict, judging } from '../server/judge.js';
+import { SYSTEM, HAGGLE_SYSTEM, HOW_TO_TAKE_IT, HOW_TO_TAKE_AN_EXCUSE, validate } from '../server/show.js';
 
 const joke = JSON.stringify({ mode: 'show', pitch: 'Darling, everything must go!' });
 const seen = [];
@@ -32,7 +32,14 @@ test('no verdict, no writing', async () => {
 });
 
 test('the judge and the writers go by the same rules, and the judge sees the whole story', () => {
-  assert.ok(SYSTEM.includes(HOW_TO_TAKE_IT) && JUDGE.includes(HOW_TO_TAKE_IT));
-  const all = judgePrompt('ring the clinic', { excuse: 'I am scared', paper: 'a letter' });
-  for (const part of ['ring the clinic', 'I am scared', 'a letter']) assert.ok(all.includes(part));
+  const [rules, asked] = judging('ring the clinic', { paper: 'a letter' });
+  assert.ok(SYSTEM.includes(HOW_TO_TAKE_IT) && rules.includes(HOW_TO_TAKE_IT));
+  for (const part of ['ring the clinic', 'a letter']) assert.ok(asked.includes(part));
+});
+
+test('an excuse is taken by rules of its own, not by the ones for a task', () => {
+  const [rules, asked] = judging('ring the clinic', { excuse: 'the dog is looking at me funny' });
+  assert.ok(HAGGLE_SYSTEM.includes(HOW_TO_TAKE_AN_EXCUSE) && rules.includes(HOW_TO_TAKE_AN_EXCUSE));
+  assert.ok(!rules.includes(HOW_TO_TAKE_IT));
+  for (const part of ['ring the clinic', 'the dog is looking at me funny']) assert.ok(asked.includes(part));
 });

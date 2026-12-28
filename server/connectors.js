@@ -3,7 +3,7 @@ import { execFile } from 'node:child_process';
 import { promisify } from 'node:util';
 import { SYSTEM, SCHEMA, userPrompt, validate, HAGGLE_SYSTEM, HAGGLE_SCHEMA, hagglePrompt, readAnswer } from './show.js';
 import { triage, ordinary, harmlessExcuse } from './safety.js';
-import { JUDGE, JUDGE_SCHEMA, judgePrompt, verdict, heldTo } from './judge.js';
+import { JUDGE_SCHEMA, judging, verdict, heldTo } from './judge.js';
 import { openBox } from './box.js';
 import { READ, READ_SCHEMA, reading, agree } from './paper.js';
 const run = promisify(execFile);
@@ -183,7 +183,7 @@ function weighing(task, { excuse = '', paper = '' } = {}) {
   let said;
   const judge = async () => {
     if (ordinary(task) && !paper && (!excuse || harmlessExcuse(excuse))) return 'show';
-    return verdict(await groq(CAREFUL, JUDGE, judgePrompt(task, { excuse, paper }), JUDGE_SCHEMA, 5000, { temperature: 0, tokens: 400 }));
+    return verdict(await groq(CAREFUL, ...judging(task, { excuse, paper }), JUDGE_SCHEMA, 5000, { temperature: 0, tokens: 400 }));
   };
   return () =>
     (said ||= judge().catch(e => {

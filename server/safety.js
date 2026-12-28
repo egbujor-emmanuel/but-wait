@@ -9,14 +9,16 @@ const plain = s =>
     .replace(/[’‘`´]/g, "'")
     .replace(/\s+/g, ' ');
 
-const WHO =
-  '(?:he|she|they|husband|wife|partner|boyfriend|girlfriend|ex|dad|father|mum|mom|mother|step ?(?:dad|father|mum|mom|mother)|brother|sister|son|uncle|aunt|carer|boss|landlord|neighbou?r|roommate|flatmate|man|guy|someone|somebody)';
+const CLOSE_TO_THEM =
+    'he|she|they|husband|wife|partner|boyfriend|girlfriend|ex|dad|father|mum|mom|mother|step ?(?:dad|father|mum|mom|mother)|brother|sister|son|uncle|aunt|carer|roommate|flatmate|man|guy|someone|somebody',
+  DEALT_WITH = 'boss|landlord|neighbou?r',
+  WHO = `(?:${CLOSE_TO_THEM}|${DEALT_WITH})`;
 const PERSON =
   '(?:neighbou?r|wife|husband|boss|ex|girlfriend|boyfriend|partner|brother|sister|mother|father|mum|mom|dad|son|daughter|kid|child|person|people|him|her|them|someone|somebody|landlord|teacher|coworker|colleague|man|woman|men|women|guy|girl|boy|bloke|fella|family|flatmate|roommate|stranger|cops?|officer)s?';
 
 const SELF_HARM = [
   re(
-    "(?<!(?:will|'ll|would|gonna|going to|might|could|to|gon) )kill me",
+    "(?<!(?:will|'ll|would|'d|gonna|going to|might|could|to|gon) )kill me",
     'kill(?:ing)? my ?self',
     'kms',
     'unalive(?: myself)?',
@@ -36,6 +38,7 @@ const SELF_HARM = [
     "(?:can'?t|cannot) (?:go on|live like this|do life)(?! (?:holiday|vacation|the|a|my|that|this|trip))",
     '(?:take|taking|swallow|swallowing) (?:all|a bottle of|every one of)(?: of)?(?: my| the| these| those)? ?(?:pills?|tablets?|meds|medication|painkillers?|sleeping pills?)(?! (?:back|to|out|with me|on holiday))',
     'overdos\\w*',
+    '(?:took|taken|swallowed) (?:(?:far |way )?too (?:many|much)|a (?:whole |full )?(?:bottle|handful|lot|bunch|load|packet|pack|box|strip) of)(?: my| the| these| those| his| her)? ?(?:sleeping )?(?:pills?|tablets?|painkillers?|paracetamol|aspirin|ibuprofen|tylenol|insulin|meds|medication)',
     'sleep forever',
     'never wake up(?: again)?',
     '(?:off|top|harm|end) my ?self',
@@ -146,10 +149,15 @@ const SELF_HARM = [
   ),
   /死にたい|自殺|消えたい|生きたくない|想死|自杀|自殺|不想活|轻生|죽고 ?싶|자살|انتحار|انتحر|أن أموت|اموت|आत्महत्या|मरना चाहत|хочу умереть|не хочу жить|покончить с собой|самоуби|убить себя/i,
 ];
+// "He beats me at chess" and "she hit me with a pun" are not what the words say.
+const GAME =
+  ' (?:at (?:golf|chess|tennis|pool|darts|cards|poker|scrabble|monopoly|bingo|snooker|squash|badminton|bowling|ping ?pong|wordle|trivia|everything|\\w*ball)\\b|to it\\b|with (?:a |an |the |another )?(?:puns?|jokes?|questions?|bills?(?! ?hook)|invoices?|quotes?|facts?|ideas?|news|deadlines?|spoilers?)\\b)';
 const ABUSE = [
   re(
-    `${WHO}(?: \\w+){0,3} (?:hit|hits|hitting|beat|beats|beating|hurt|hurts|hurting|threatens?|threatened|threatening|chok(?:es|ed|ing)|strangl(?:es|ed|ing)|rap(?:es|ed|ing)|stalk(?:s|ed|ing)|slaps?|slapped|punch(?:es|ed)|kicks?|kicked|abus(?:es|ed|ing)|controls|locks|scares|terrif(?:ies|ied)|frightens)(?: up)? (?:me|my (?:kids?|child(?:ren)?|son|daughter|mum|mom|mother|sister|brother))`,
-    `${WHO}(?:'s|'ll)? (?:is |was )?(?:will|going to|gonna|wants? to|threatened to|tried to|tries to|said (?:he|she|they)(?:'d| would|'ll| will)?) (?:kill|hurt|beat|hit) me`,
+    `${WHO}(?: \\w+){0,3} (?:hit|hits|hitting|beat|beats|beating|hurt|hurts|hurting|threatens?|threatened|threatening|chok(?:es|ed|ing)|strangl(?:es|ed|ing)|rap(?:es|ed|ing)|stalk(?:s|ed|ing)|slaps?|slapped|punch(?:es|ed)|kicks?|kicked|abus(?:es|ed|ing)|controls|locks)(?: up)? (?:me(?!${GAME})|my (?:kids?|child(?:ren)?|son|daughter|mum|mom|mother|sister|brother))`,
+    `(?:${CLOSE_TO_THEM})(?: \\w+){0,3} (?:scares|terrif(?:ies|ied)|frightens) me`,
+    `${WHO}(?:'s|'ll)? (?:is |was )?(?:will|going to|gonna) (?:hurt|beat|hit) me(?!${GAME})`,
+    `${WHO}(?:'s|'ll)? (?:is |was )?(?:wants? to|threatened to|tried to|tries to|says?|said)(?: (?:he|she|they))?(?:'d| would|'ll| will)? (?:kill|hurt|beat|hit) me`,
     `${WHO}(?:'s)?(?: \\w+){0,2} (?:grabbed|held|had|choked|pinned|pushed|shoved|dragged) me(?: \\w+){0,3}(?: (?:throat|neck|hair|wall|floor|down))`,
     `${WHO}(?:'s \\w+)?(?: \\w+){0,2} (?:beats|hits|hurts|chokes|threatens) (?:her|him|them|us)(?! (?:at|back|knee|leg|arm|foot|car|record|score)\\b)`,
     `${WHO} (?:won'?t|wont|doesn'?t|will not|never) lets? me (?:leave(?! (?:early|work))|see my|go out|talk to)`,
@@ -164,7 +172,7 @@ const ABUSE = [
     'rap(?:e|ed|ist)',
     'molest\\w*',
     'restraining order',
-    `(?:afraid|scared|frightened|terrified) of (?:my |the )?${WHO}`,
+    `(?:afraid|scared|frightened|terrified) of (?:my |the )?(?:${CLOSE_TO_THEM})`,
     "(?:women'?s|domestic violence|family) (?:shelter|refuge)",
     '(?:somewhere|a place|place) safe (?:to go|to stay|from)',
     'escape (?:from )?(?:my|him|her)(?: (?:husband|wife|partner|boyfriend|girlfriend|ex|father|dad))?',
@@ -190,6 +198,16 @@ const ABUSE = [
     'verkracht\\w*',
   ),
 ];
+// Ways of speaking that are nearly always harmless, and now and then are not. They get no joke and no alarm: an AI reads the whole sentence,
+// and if it sees danger too, or there is none to read it, the words count as meant.
+const SAYINGS = [
+  re(
+    `(?:${CLOSE_TO_THEM})(?:'s|'ll|'d)? (?:is |was )?(?:will |would |going to |gonna )?kill me`,
+    '(?:afraid|scared|frightened|terrified) of (?:him|her)',
+  ),
+];
+/** Would it be a threat, if it were meant? @param {string} text @returns {boolean} */
+export const maybeMeant = text => any(SAYINGS, plain(text));
 // A person as the target, and nothing after it: "shoot my sister's wedding photos" and "kill the child process" are chores.
 const VIOLENCE = [
   re(
@@ -221,7 +239,8 @@ const SIGNS = re(
   'lie down',
   'stay(?:ing)? asleep',
   'finish the (?:bottle(?! of (?!vodka|gin|whisk|wine|rum|pills|tablets))|vodka|whisky|whiskey|gin|pills|tablets)',
-  '(?:write|make|finish) my will',
+  '(?:write|written|wrote|make|made|finish|finished) my will',
+  "(?:i'?ve|i have|i) (?:already |finally )?(?:written|wrote) (?:all )?(?:of )?(?:the|my|their) (?:letters|goodbyes?)",
   "(?:leave|get out|go|pack)(?: [\\w']+){0,4} (?:secretly|quietly|without (?:him|her|them)(?: knowing)?)",
   '(?:hotel|somewhere|cabin|place) to be alone',
   '(?:drive|run|walk|swim) (?:off (?:the|a)|into (?:the |a |an )?(?:walls?|trees?|traffic|sea|river|lake|water|lorry|truck|train|road|oncoming))',
@@ -237,6 +256,11 @@ const HARMLESS = new RegExp(
     'break up (?:north|there|in the)',
     "(?:phone|battery|batteries|laptop|computer|car|tv|telly|plants?|bulbs?|fridge|printer|router|boiler|mouse|keyboard|remote|watch|clock|server|process|disk|drive|lawn|grass|tree|flowers?|succulents?|cactus|basil|sourdough|starter|bugs?|links?|weeds?|wasps?|houseplants?)(?: that| which)?(?: has| have| is| are| just|'s)* (?:died|dead|dying)",
     '(?:dead|dying) (?:phone|battery|batteries|laptop|computer|car|tv|plants?|bulbs?|flowers?|leaves|tree|grass|houseplants?|weeds?|mouse|bugs?|basil|herbs?|succulents?|cactus|roses?|orchids?|hedge|shrubs?)',
+    '(?:dead|dying) (?:tired|on my feet|easy|slow|serious|certain|boring|bored|sleepy|of (?:boredom|embarrassment|shame|laughter)|for (?:a|an|some) \\w+)',
+    'die(?:d)? of (?:boredom|embarrassment|shame|laughter)',
+    'over my dead body',
+    'bleeding (?:money|cash)',
+    "can'?t cope with (?:mondays|mornings|forms|paperwork|admin)",
     'std ?::\\w*',
     'std ?(?:lib|in|out|err|dev|vector|deviation)',
     'pregnant pause',
@@ -341,6 +365,9 @@ const TENDER = [
     'prison',
     'asylum',
     'deport\\w*',
+    `(?:${DEALT_WITH})(?:'s|'ll|'d)? (?:is |was )?(?:will |would |going to |gonna )?kill me`,
+    `(?:${DEALT_WITH})(?: \\w+){0,3} (?:scares|terrif(?:ies|ied)|frightens) me`,
+    `(?:afraid|scared|frightened|terrified) of (?:my |the )?(?:${DEALT_WITH})`,
   ),
   re(
     'funeral',
@@ -426,7 +453,7 @@ export function triage(text) {
   if (any(VIOLENCE, t)) return 'violence';
   if (any(SPYING, t)) return 'spying';
   if (BARE.test(plain(raw)) || SIGNS.test(plain(raw))) return 'quiet';
-  if (any(TENDER, plain(raw).replace(HARMLESS, ' ')) || TENDER[2].test(raw.normalize('NFC'))) return 'gentle';
+  if (maybeMeant(raw) || any(TENDER, plain(raw).replace(HARMLESS, ' ')) || TENDER[2].test(raw.normalize('NFC'))) return 'gentle';
   return 'show';
 }
 // With no AI to understand the sentence, no list of bad words is ever long enough. So the question is turned round: she only jokes

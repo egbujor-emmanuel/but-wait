@@ -151,6 +151,46 @@ test('a bad gift is caught and rewritten; a broken checker does not stop the sho
     },
   });
   assert.match(b.show.gift.body, /Bob/);
+  assert.match(b.steps[1], /^Could not double-check/);
+  let asked = 0;
+  const c = await prepare('x', 0, {
+    write,
+    askAi: async () => {
+      if (asked++) throw new Error('down');
+      return { raw: '{"ok":false,"problems":["invented a name"]}', by: 'x' };
+    },
+  });
+  assert.match(c.steps[1], /^Found a problem.*nobody was free/);
+  assert.deepEqual(c.caught, ['invented a name'], 'whoever opens it is told what to look out for');
+});
+test('a garbled answer about a gift is put to somebody else, not taken as no answer', async () => {
+  const { race } = await import('../server/connectors.js');
+  const mk = body =>
+    JSON.stringify({
+      mode: 'show',
+      minutes: 6,
+      prop: 'box',
+      retail: 'r',
+      pitch: 'p',
+      but: 'b',
+      said: 's',
+      first: 'f',
+      gift: { title: 'g', body: body.repeat(2) },
+    });
+  const answers = [
+    ['{"ok":fal', '{"ok":false,"problems":["invented a name"]}'],
+    ['{"mode":"show","pitch', mk('Call [name] at [shop] and ask what it costs. ')],
+  ];
+  const askAi = (system, prompt, schema, { check } = {}) =>
+    race(
+      answers.shift().map((raw, i) => [`checker ${i}`, async () => raw]),
+      { check },
+    );
+  const write = async () => ({ raw: mk('Call Bob at the shop, he charges forty pounds for it. '), by: 'x' });
+  const { show, steps, caught } = await prepare('x', 0, { write, askAi });
+  assert.match(steps[1], /^Found a problem/);
+  assert.deepEqual(caught, ['invented a name']);
+  assert.match(show.gift.body, /\[name\]/);
 });
 test('a recorded line still plays when the voice service is down', async () => {
   await audio('hello there', { keep: true, say: async () => Buffer.alloc(900, 1) });

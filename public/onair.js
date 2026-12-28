@@ -202,7 +202,7 @@ export function finale(s) {
   giftOut();
   hide('ahead', 'haggle', 'item-facts');
   show('choose');
-  if (!soft) show('money');
+  $('money').hidden = soft; // a kind answer to an excuse takes the price away as well
   bookmark();
   $('buy').textContent = soft ? 'Keep this' : "I'll take it";
   $('skip').textContent = s.busy ? 'Ask her again' : soft ? 'Another time' : 'Not tonight';

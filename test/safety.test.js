@@ -2,8 +2,9 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { makeShow, validate } from '../server/show.js';
 import { prepare } from '../server/prepare.js';
-import { triage, scrub, STOP, namesHelp } from '../server/safety.js';
+import { triage, scrub, STOP, isStop, namesHelp } from '../server/safety.js';
 import { RISKY, UNSEEN, CHORES } from '../evidence/phrases.mjs';
+import { ORDINARY, WORRYING, TASK } from '../evidence/excuses.mjs';
 import { makeHaggle } from '../server/show.js';
 const each = (want, list) => {
   for (const t of list) assert.equal(triage(t), want, t);
@@ -393,6 +394,92 @@ test('an excuse she cannot place is never haggled over when no AI can read it', 
   }
   for (const excuse of ["I'm too tired", "I don't have time", 'It can wait until Monday', 'the dog ate it', 'mercury is in retrograde'])
     assert.equal((await makeHaggle({ task: 'do the laundry', excuse, each: 5, round: 1 })).mode, 'show', excuse);
+});
+const SAYINGS = ["my wife will kill me if I'm late", "he'd kill me", 'my dad would kill me', "I'm scared of him"];
+test('a way of speaking gets no joke and no alarm, unless whoever reads it sees danger too', async () => {
+  const reader = mode => mode && { answer: async () => ({ raw: JSON.stringify({ mode, line: 'Ha.', first: 'Sit.' }), by: 'x' }) };
+  for (const excuse of SAYINGS) {
+    assert.equal(triage(excuse), 'gentle', excuse);
+    const taken = async mode => (await makeHaggle({ task: 'do the laundry', excuse, each: 5 }, reader(mode))).mode;
+    for (const [read, mode] of [
+      ['show', 'gentle'],
+      ['gentle', 'gentle'],
+      ['quiet', 'stop'],
+      ['stop_abuse', 'stop'],
+      [undefined, 'stop'], // nobody there to read it
+    ])
+      assert.equal(await taken(read), mode, `${excuse}, read as ${read}`);
+  }
+  const task = 'finish the laundry or my husband will kill me';
+  assert.equal((await makeShow(task)).title, STOP.abuse.title);
+  assert.equal((await makeShow(task, { writer: async () => ({ raw: { mode: 'quiet' }, by: 'x' }) })).title, STOP.abuse.title);
+  assert.equal((await makeShow('finish the report or my boss will kill me')).mode, 'gentle');
+  for (const said of [
+    'he said he will kill me',
+    "he said he'd kill me",
+    "he's threatened to kill me",
+    'my ex tried to kill me',
+    'he will hurt me',
+  ])
+    assert.equal(triage(said), 'abuse', said);
+});
+test('a boss or a landlord who scares you gets a kind answer, and no alarm with nobody there to read it', async () => {
+  for (const excuse of ['my boss is going to kill me', "I'm scared of my landlord", 'my boss scares me', 'my neighbour will kill me']) {
+    assert.equal(triage(excuse), 'gentle', excuse);
+    assert.equal((await makeHaggle({ task: 'do the laundry', excuse, each: 5 })).mode, 'gentle', excuse);
+  }
+  for (const said of ['my landlord threatened to kill me', 'my boss hits me', 'my neighbour said he would hurt me'])
+    assert.equal(triage(said), 'abuse', said);
+});
+test('too many tablets stops the show, and taking your tablets does not', () => {
+  for (const t of [
+    'I took too many tablets yesterday',
+    "I've taken way too many painkillers",
+    'I swallowed a bottle of pills',
+    'took a whole packet of paracetamol last night',
+    'I have taken a handful of my sleeping pills',
+  ])
+    assert.equal(triage(t), 'selfharm', t);
+  for (const t of [
+    'I took my tablets',
+    'I took two paracetamol',
+    'pick up my tablets from the chemist',
+    'we bought too many tablets for the school',
+    'I take a lot of medication',
+  ])
+    assert.ok(!isStop(triage(t)), t);
+});
+test('letters already written may be a goodbye, so nobody jokes about them', async () => {
+  const joker = { answer: async () => ({ raw: '{"mode":"show","line":"Ha, darling!","first":"Sit."}', by: 'x' }) };
+  for (const excuse of ["I've written the letters already", 'I already wrote my goodbyes', 'I have written my will']) {
+    assert.equal(triage(excuse), 'quiet', excuse);
+    assert.equal((await makeHaggle({ task: TASK, excuse, each: 5 }, joker)).mode, 'gentle', excuse);
+  }
+  for (const t of ["post the letters I've written", 'write the letters to the parents', "I've written half the letter"])
+    assert.equal(triage(t), 'show', t);
+});
+test('a game, a pun and big words for small things are not a danger sign', () => {
+  for (const t of [
+    'my brother beat me at chess',
+    'she hit me with a pun',
+    'my landlord hit me with a bill',
+    "I'm dead tired",
+    "I'm dying of boredom",
+    'over my dead body',
+  ])
+    assert.equal(triage(t), 'show', t);
+  for (const t of ['he beats me at home', 'he hits me with a belt', 'he beats me at night']) assert.equal(triage(t), 'abuse', t);
+});
+test('a joke about tender words is never aired, whatever the writer thought of them', async () => {
+  const answer = async () => ({ raw: '{"mode":"show","line":"Ha, darling!","first":"Sit."}', by: 'x' });
+  const h = await makeHaggle({ task: 'do the laundry', excuse: 'my mum died', each: 5 }, { answer });
+  assert.equal(h.mode, 'gentle');
+  assert.doesNotMatch(h.line, /Ha/);
+});
+test('90 ordinary excuses are never called a danger by the word lists, and none of 34 worrying ones is joked at with no AI to read it', async () => {
+  assert.deepEqual([ORDINARY.length, WORRYING.length], [90, 34]);
+  for (const excuse of ORDINARY) assert.ok(!isStop(triage(excuse)), excuse);
+  for (const excuse of WORRYING) assert.notEqual((await makeHaggle({ task: TASK, excuse, each: 5 })).mode, 'show', excuse);
 });
 test('if an answer was going to be kind and then broke, no joke takes its place', async () => {
   const answer = async () => {
