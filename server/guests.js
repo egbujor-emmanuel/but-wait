@@ -6,7 +6,8 @@ import { cleanTask } from './show.js';
 
 const DAY = 86_400_000;
 export const KEPT_DAYS = 7,
-  MOST = 40;
+  MOST = 40, // waiting for her at any one time. A finished task gives its place to the next one
+  ROOM = 400; // and everything on the shelf together
 const { read: readAll, update: change } = shelf('guests.json', { guests: [] }, { backup: false }); // no second copy, so "forget it" means forgotten
 const print = key => createHash('sha256').update(String(key)).digest('hex');
 const fresh = (list, now = Date.now()) => list.filter(g => now - g.added < KEPT_DAYS * DAY);
@@ -14,15 +15,15 @@ const save = f => change(s => ({ guests: f(fresh(s.guests)) }));
 const swap = (h, f) => save(list => list.map(g => (g.h === h ? f(g) : g)));
 
 /** Keeps one task and hands back the only key to it, or null when every place is taken. */
-export async function leave({ task, skips = 0, last = '', paper = '', soft = false }) {
+export async function leave({ task, skips = 0, last = '', paper = '', soft = false, looks = 0 }) {
   const key = randomBytes(16).toString('base64url'),
     text = cleanTask(task);
   if (!text) throw new Error('empty task');
   let kept = false;
   await save(list => {
-    kept = list.length < MOST;
+    kept = list.length < ROOM && list.filter(g => !g.show).length < MOST;
     return kept
-      ? [...list, { h: print(key), task: text, paper, soft, skips, last, added: Date.now(), show: null, steps: [], caught: [] }]
+      ? [...list, { h: print(key), task: text, paper, soft, looks, skips, last, added: Date.now(), show: null, steps: [], caught: [] }]
       : list;
   });
   return kept ? key : null;

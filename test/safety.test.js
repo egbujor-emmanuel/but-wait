@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { makeShow, validate } from '../server/show.js';
-import { prepare } from '../server/night.js';
+import { prepare } from '../server/prepare.js';
 import { triage, scrub, STOP, namesHelp } from '../server/safety.js';
 import { RISKY, UNSEEN, CHORES } from '../evidence/phrases.mjs';
 import { makeHaggle } from '../server/show.js';
@@ -191,6 +191,19 @@ test('invented contact details become blanks; dates, years and what the viewer t
   for (const s of ['due 2026-12-26', 'ref 2026-12-26 - 2027-01-01', 'the 2025-2026 season', 'on 26.12.2026', 'ISBN 978-0-14-103614-4'])
     assert.equal(scrub(s), s);
   assert.equal(scrub('Log in to booking.com and cancel', 'cancel booking.com'), 'Log in to booking.com and cancel');
+});
+test('a link is a link, whatever it ends in, and code and file names are not', () => {
+  assert.equal(scrub('Book at calendly.co or bit.ly/3xYz, or notion.so/my-plan.'), 'Book at [link] or [link], or [link].');
+  assert.equal(scrub('See example.com.br, t.me/justine and fix.io.'), 'See [link], [link] and [link].');
+  for (const s of [
+    'call store.dispatch() in java.io.File',
+    'open README.md and main.py',
+    'this/that and/or',
+    'Done.So is that',
+    'edit src/app.js',
+    'v1.5/v2',
+  ])
+    assert.equal(scrub(s), s);
 });
 
 test('100 more risky sentences are stopped by the word lists, and 87 chores are not', () => {

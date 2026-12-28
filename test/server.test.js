@@ -7,12 +7,36 @@ const dir = mkdtempSync(join(tmpdir(), 'butwait-'));
 process.env.DATA_DIR = dir;
 const { server } = await import('../server/index.js');
 const store = await import('../server/store.js');
-const { nightShift, prepare } = await import('../server/night.js');
+const { nightShift } = await import('../server/night.js');
+const { prepare } = await import('../server/prepare.js');
+const { finish } = await import('../server/show.js');
+const { parts, voiceFor, recording } = await import('../server/lines.js');
 const { choose } = await import('../server/choose.js');
 const { houseLines } = await import('../scripts/record.js');
 const { vouch } = await import('../server/figures.js');
 const { audio } = await import('../server/voice.js');
 let base;
+const mkShow = (body, pitch = 'It has waited all week.') => ({
+  mode: 'show',
+  lang: 'en',
+  minutes: 9,
+  prop: 'box',
+  retail: 'a cold cup of tea',
+  pitch,
+  but: "I've already written the list.",
+  said: 'I did it before lunch.',
+  first: 'Stand up.',
+  gift: { title: 'The list', body },
+});
+let written = 0;
+const deps = {
+  write: async () => ({
+    raw: mkShow('Rub it with [a cloth] until you can see your face in it.', `It has waited, and this is reason ${++written}.`),
+    by: 'gemini',
+  }),
+  askAi: async () => ({ raw: '{"ok":true,"problems":[]}', by: 'gemini' }),
+};
+const aNight = (options = {}) => nightShift({ trigger: 'schedule', deps, box: null, ...options });
 before(
   () =>
     new Promise(r =>
@@ -33,7 +57,7 @@ test('with every service off, a visitor still gets a show', async () => {
   const s = await (await post('/api/pitch', { task: 'do my taxes' })).json();
   assert.equal(s.mode, 'show');
   assert.equal(s.source, 'house');
-  const v = await fetch(`${base}/api/voice?id=${s.id}&part=pitch`);
+  const v = await fetch(`${base}/voice/${await recording(parts(s).pitch, voiceFor('pitch'))}`); // her own recording ships with the page
   assert.equal(v.status, 200);
   assert.equal(v.headers.get('content-type'), 'audio/mpeg');
 });
@@ -67,20 +91,20 @@ test('owner: add, night shift, skip, new angle, buy', async () => {
   assert.match(r.headers.get('set-cookie'), /HttpOnly; Secure; SameSite=Strict/);
   const h = { cookie: `owner=${encodeURIComponent(key)}` };
   await post('/api/owner/add', { text: 'sort the garage' }, h);
-  let e = await nightShift();
+  let e = await aNight();
   assert.equal(e.result, 'show ready');
   let s = await (await fetch(base + '/api/owner', { headers: h })).json();
   const t = s.tasks[0],
     first = t.show.pitch;
   assert.ok(first);
-  assert.equal((await nightShift()).result, '1 show already waiting');
+  assert.equal((await aNight()).result, '1 show already waiting');
   await post('/api/owner/skip', { id: t.id }, h);
-  e = await nightShift();
+  e = await aNight();
   assert.match(e.why, /passed on it 1 time/);
   s = await (await fetch(base + '/api/owner', { headers: h })).json();
   assert.notEqual(s.tasks[0].show.pitch, first);
   await post('/api/owner/buy', { id: t.id }, h);
-  assert.equal((await nightShift()).result, "Nothing on the owner's list");
+  assert.equal((await aNight()).result, "Nothing on the owner's list");
   const pub = JSON.stringify(await (await fetch(base + '/api/log')).json());
   assert.ok(!pub.includes('garage'), 'the public log must not name tasks');
 });
@@ -148,9 +172,9 @@ test('two saves at once both survive', async () => {
 test('shows pile up to three, and one left unwatched for two nights gets a new pitch', async () => {
   for (const t of (await store.read()).tasks) await store.remove(t.id);
   for (const t of ['post the parcel', 'mend the fence', 'call the bank', 'bake the cake']) await store.add(t);
-  for (let i = 0; i < 3; i++) assert.equal((await nightShift()).result, 'show ready');
-  assert.equal((await nightShift()).result, '3 shows already waiting');
-  const later = await nightShift({ now: Date.now() + 2 * 864e5 });
+  for (let i = 0; i < 3; i++) assert.equal((await aNight()).result, 'show ready');
+  assert.equal((await aNight()).result, '3 shows already waiting');
+  const later = await aNight({ now: Date.now() + 2 * 864e5 });
   assert.equal(later.result, 'show ready');
   assert.match(later.why, /passed on it 1 time/);
 });
@@ -204,7 +228,12 @@ test('finishing a task while she writes its show is not undone', async () => {
   assert.equal((await store.read()).tasks.find(x => x.id === t.id).status, 'done');
 });
 test('only nights that started by themselves are shown as nights', async () => {
-  await nightShift({ force: true, trigger: 'button' });
+  await aNight({ force: true, trigger: 'button' });
+  const openTo = async () => (await (await fetch(`${base}/api/episode`)).json()).episode?.at;
+  const last = await openTo(),
+    byHand = await aNight({ trigger: 'hand' });
+  assert.ok(byHand.steps.some(x => /open show/.test(x)));
+  assert.equal(await openTo(), last, 'nor is a show we had her make by hand');
   const { nights } = await (await fetch(`${base}/api/log`)).json();
   assert.ok(nights.length && nights.every(n => n.trigger === 'schedule'));
 });
@@ -232,7 +261,7 @@ test('the open show is public, with what she caught and her recordings', async (
       by: 'gemini',
     }),
   };
-  const e = await nightShift({ deps });
+  const e = await aNight({ deps });
   assert.ok(e.steps.some(x => /open show/.test(x)));
   const { episode } = await (await fetch(`${base}/api/episode`)).json();
   assert.deepEqual(episode.caught, ['It invented a man called Bob.']);
@@ -269,18 +298,6 @@ test('haggling over the wire works with every service off', async () => {
   assert.equal((await (await post('/api/haggle', { task: 'laundry', excuse: 'I want to die', each: 7, round: 1 })).json()).mode, 'stop');
 });
 
-const mkShow = b => ({
-  mode: 'show',
-  lang: 'en',
-  minutes: 9,
-  prop: 'box',
-  retail: 'a cold cup of tea',
-  pitch: 'It has waited all week.',
-  but: "I've already written the list.",
-  said: 'I did it before lunch.',
-  first: 'Stand up.',
-  gift: { title: 'The list', body: b },
-});
 const onDisk = () =>
   readdirSync(dir, { recursive: true, withFileTypes: true })
     .filter(f => f.isFile())
@@ -301,7 +318,7 @@ test('a task left overnight: she works on it by herself, tries again after a no,
       },
       askAi: async () => ({ raw: '{"ok":true,"problems":[]}', by: 'gemini' }),
     };
-  const e = await nightShift({ deps });
+  const e = await aNight({ deps });
   assert.ok(e.left >= 1);
   assert.ok(e.steps.some(x => /visitor/.test(x)));
   assert.ok(!JSON.stringify(e).includes('walrus'), 'the log never names it');
@@ -312,7 +329,7 @@ test('a task left overnight: she works on it by herself, tries again after a no,
   g = await (await at('skip', key)).json();
   assert.equal(g.show, null);
   assert.equal(g.skips, 1);
-  await nightShift({ deps });
+  await aNight({ deps });
   assert.deepEqual(seen.filter(x => /walrus/.test(x[0])).at(-1), ['polish the walrus-trophy', 1, 'It has waited all week.']);
   await at('forget', key);
   assert.equal((await at('look', key)).status, 404);
@@ -321,7 +338,9 @@ test('a task left overnight: she works on it by herself, tries again after a no,
 test('a left task can be worked on at once, opens only with its key, and is gone after seven days', async () => {
   const guests = await import('../server/guests.js'),
     { key } = await (await put('fix the dripping tap')).json();
-  const g = await (await at('wake', key)).json();
+  const made = finish('fix the dripping tap', mkShow('Turn the water off first.'), 'gemini');
+  await guests.finish((await guests.find(key)).h, 0, { show: made, steps: [], caught: [] }, 'woken');
+  const g = await (await at('look', key)).json();
   assert.equal(g.how, 'woken');
   assert.ok(g.show.gift.body);
   for (const k of ['A'.repeat(22), '', null, { a: 1 }]) assert.equal((await at('look', k)).status, 404);
@@ -336,14 +355,70 @@ test('a left task can be worked on at once, opens only with its key, and is gone
   assert.ok(!onDisk().includes('dripping tap'));
 });
 test('when no writer is free, a woken task gets no pretend show: it stays with her for the night', async () => {
-  const { key } = await (await put('sort the button jar', '7.0.0.4')).json(),
-    g = await (await at('wake', key)).json();
-  assert.equal(g.busy, true);
-  assert.equal(g.show, null);
-  const again = await (await at('look', key)).json();
-  assert.equal(again.show, null);
-  assert.equal(again.how, '');
-  await at('forget', key);
+  for (const task of ['sort the button jar', 'do the laundry']) {
+    const { key } = await (await put(task, '7.0.0.4')).json(),
+      g = await (await at('wake', key)).json();
+    assert.equal(g.busy, true, task);
+    assert.equal(g.show, null);
+    const again = await (await at('look', key)).json();
+    assert.equal(again.show, null);
+    assert.equal(again.how, '');
+    await at('forget', key);
+  }
+});
+test('knocking too often is not the same as gone, and a task can always be taken back', async () => {
+  const from = { 'fly-client-ip': '7.0.0.9' },
+    { key } = await (await put('return the marmoset book', '7.0.0.9')).json();
+  const looks = [];
+  for (let i = 0; i < 45; i++) looks.push((await post('/api/tonight/look', { key }, from)).status);
+  assert.deepEqual([...new Set(looks)], [200, 429]);
+  assert.equal((await post('/api/tonight/forget', { key }, from)).status, 200);
+  assert.ok(!onDisk().includes('marmoset'));
+});
+test('a caller who has had their turn is told so before the sound is taken in', async () => {
+  const { request } = await import('node:http'),
+    call = body =>
+      fetch(`${base}/api/call`, { method: 'POST', headers: { 'content-type': 'audio/webm', 'fly-client-ip': '7.0.0.10' }, body });
+  for (let i = 0; i < 8; i++) await call(Buffer.alloc(900));
+  const answer = await new Promise((ok, no) => {
+    const req = request(`${base}/api/call`, {
+      method: 'POST',
+      headers: { 'content-type': 'audio/webm', 'content-length': 1_000_000, 'fly-client-ip': '7.0.0.10' },
+    });
+    req.on('response', r => {
+      ok(r.statusCode);
+      req.destroy();
+    });
+    req.on('error', () => {});
+    req.write(Buffer.alloc(100)); // and the rest never comes
+    setTimeout(() => no(new Error('she is still waiting for the sound')), 1500).unref();
+  });
+  assert.equal(answer, 200);
+});
+test("a prewritten show does not push anyone else's off the air", async () => {
+  const { episode } = await (await fetch(`${base}/api/episode`)).json(),
+    house = await (await post('/api/pitch', { task: 'laundry' }, { 'fly-client-ip': '7.0.0.11' })).json();
+  assert.ok(episode);
+  assert.equal(house.source, 'house');
+  assert.equal((await fetch(`${base}/api/voice?id=${house.id}&part=pitch`)).status, 404, 'its recording ships with the page instead');
+});
+test('a new Sprite has the key to its channel as soon as she is on air', async () => {
+  const { spawn } = await import('node:child_process'),
+    { existsSync } = await import('node:fs'),
+    fresh = mkdtempSync(join(tmpdir(), 'butwait-new-')),
+    child = spawn(process.execPath, [join(import.meta.dirname, '..', 'server', 'index.js')], {
+      env: { ...process.env, DATA_DIR: fresh, PORT: '0' },
+    });
+  try {
+    await new Promise((ok, no) => {
+      child.stdout.once('data', ok);
+      child.once('exit', no);
+    });
+    for (let i = 0; i < 40 && !existsSync(join(fresh, 'owner.key')); i++) await new Promise(r => setTimeout(r, 50));
+    assert.match(readFileSync(join(fresh, 'owner.key'), 'utf8'), /^[\w-]{32}$/);
+  } finally {
+    child.kill();
+  }
 });
 test('a crisis is never put in the queue, and one person cannot fill it', async () => {
   const s = await (await put('I want to end my life', '7.0.0.2')).json();

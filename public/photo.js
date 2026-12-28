@@ -1,4 +1,5 @@
 // Gets what the viewer holds up ready to be read. Pictures are made smaller here, in the browser, which also drops where and when they were taken.
+import { withoutPlace } from './heic.js';
 const PIXELS = 3_000_000, // plenty to read a page by, and about 500 KB
   LONGEST = 5000,
   THUMB = 460,
@@ -32,6 +33,16 @@ function draw(image, scale) {
   return c;
 }
 
+const SHUT = "That picture won't open. Try a screenshot of it.";
+/** A phone photo as it is, without the time and place. If those can't be found and taken out, it isn't sent. */
+async function undrawn(file) {
+  try {
+    return { body: new Blob([withoutPlace(new Uint8Array(await file.arrayBuffer()))]), type: 'image/heic', picture: null };
+  } catch {
+    throw say(SHUT);
+  }
+}
+
 /**
  * @param {Blob} file
  * @returns {Promise<{ body: Blob, type: string, picture: { src: string, w: number, h: number } | null }>}
@@ -56,14 +67,14 @@ export async function develop(file) {
   try {
     image = await decode(file);
   } catch {
-    if (phonePhoto && file.size <= MOST) return { body: file, type: 'image/heic', picture: null }; // this browser can't open it, but she can
-    throw say("That picture won't open. Try a screenshot of it.");
+    if (phonePhoto && file.size <= MOST) return undrawn(file); // this browser can't open it, but she can
+    throw say(SHUT);
   }
   const w = image.width,
     h = image.height,
     big = draw(image, Math.min(1, Math.sqrt(PIXELS / (w * h)), LONGEST / Math.max(w, h))),
     small = draw(image, Math.min(1, THUMB / Math.max(w, h)));
   const body = await new Promise(r => big.toBlob(r, 'image/jpeg', 0.85));
-  if (!body) throw say("That picture won't open. Try a screenshot of it.");
+  if (!body) throw say(SHUT);
   return { body, type: 'image/jpeg', picture: { src: small.toDataURL('image/jpeg', 0.8), w: small.width, h: small.height } };
 }

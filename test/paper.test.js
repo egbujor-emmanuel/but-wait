@@ -4,7 +4,7 @@ import { agree, cleanPaper, heading, onPaper, reading, tone, MAX_PAPER } from '.
 import { compare, strays, vouch } from '../server/figures.js';
 import { makeShow, userPrompt, validate } from '../server/show.js';
 import { lookTwice } from '../server/connectors.js';
-import { prepare } from '../server/night.js';
+import { prepare } from '../server/prepare.js';
 
 const DAY = new Date(2026, 11, 26);
 const LETTER =
@@ -132,6 +132,23 @@ test('she may say she read it, but not that she sent it, and never a wrong amoun
   assert.doesNotMatch(validate(show({ but: "I've read it and sent them the money." }), 'show', 'pay the bill', LETTER).but, /sent/);
   const s = validate(show({ pitch: 'It wants £99.99 from you. It has a window in the envelope.' }), 'show', 'pay the bill', LETTER);
   assert.equal(s.pitch, 'It has a window in the envelope.');
+});
+test('a wrong amount is not in the title, on the price tag or in the testimonial either', () => {
+  const wrong = {
+      said: 'I saved £99.99. They wrote back.',
+      retail: 'a £99.99 late fee',
+      gift: { ...show().gift, title: 'Letter about the £99.99 fee' },
+    },
+    s = validate(show(wrong), 'show', 'pay the bill', LETTER);
+  assert.equal(s.said, 'They wrote back.');
+  assert.equal(s.gift.title, 'Gas bill');
+  assert.doesNotMatch(s.retail, /99/);
+  assert.ok(s.retail);
+  const only = validate(show({ said: 'I saved £99.99.' }), 'show', 'pay the bill', LETTER).said;
+  assert.ok(only && !/99/.test(only));
+  const right = { said: 'I saved £12.50.', retail: 'a £12.50 late fee', gift: { ...show().gift, title: 'Letter about the £12.50 fee' } },
+    t = validate(show(right), 'show', 'pay the bill', LETTER);
+  assert.deepEqual([t.said, t.retail, t.gift.title], [right.said, right.retail, right.gift.title]);
 });
 test('a length of time that belongs to the paper is not swapped for the price, and a wrong one is not said', () => {
   const FINE = 'parking fine\nNorthside Council\n\nTicket ran out at 14:33. Seen at 14:37. We allow ten minutes of grace.',

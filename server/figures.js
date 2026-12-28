@@ -132,8 +132,7 @@ function unconfirmed(text, source, now) {
     today = { day: now.getDate(), month: now.getMonth() + 1, year: now.getFullYear() },
     aboutMoney = new RegExp(SIGN, 'u').test(known);
   const dated = d =>
-    (sameDay(d, today) && sameYear(d, today)) ||
-    w.days.some(k => sameDay(k, d) && (k.year || !d.year ? sameYear(k, d) : nearby(d, now)));
+    (sameDay(d, today) && sameYear(d, today)) || w.days.some(k => sameDay(k, d) && (k.year || !d.year ? sameYear(k, d) : nearby(d, now)));
   const fine = f => {
     if (f.days) return f.days.some(dated);
     if (f.sum) return w.sums.has(amount(f.sum));

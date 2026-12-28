@@ -76,17 +76,22 @@ test('what she writes is held to the same rule', () => {
   assert.equal(vouch('Take the £15 fee off the £118.46.', BILL, DAY), 'Take the £15 fee off the £118.46.');
   assert.equal(vouch('I will pay £28.', BILL, DAY), 'I will pay [check this: £28].', "today's date is not a price");
   assert.equal(vouch('I will pay £8 by 8 January.', BILL, DAY), 'I will pay [check this: £8] by 8 January.');
-  assert.equal(vouch('It came to 999.99 in all, or CHF 75.50.', BILL, DAY), 'It came to [check this: 999.99] in all, or [check this: CHF 75.50].');
+  assert.equal(
+    vouch('It came to 999.99 in all, or CHF 75.50.', BILL, DAY),
+    'It came to [check this: 999.99] in all, or [check this: CHF 75.50].',
+  );
   assert.equal(vouch('Account 7741 0926 385, notice 4471802.', BILL, DAY), 'Account 7741 0926 385, notice [check this: 4471802].');
   assert.equal(vouch('By 9 January 2027.', 'due (?)\n9(?) January 2027', DAY), 'By [check this: 9 January 2027].');
 });
 test("today's date may be written, and a date may be given its year", () => {
-  for (const fine of ['28 December 2026', 'Hull, 28 December', 'by 8 January 2027', 'by January 8']) assert.deepEqual(strays(fine, BILL, DAY), []);
+  for (const fine of ['28 December 2026', 'Hull, 28 December', 'by 8 January 2027', 'by January 8'])
+    assert.deepEqual(strays(fine, BILL, DAY), []);
   assert.deepEqual(strays('by 8 January 2027', 'pay by 8 January', DAY), [], 'the January that is coming');
   assert.deepEqual(strays('by 8 January 2026', 'pay by 8 January', DAY), ['8 January 2026'], 'not the one that has been');
 });
 test('steps, minutes, ranges and version numbers are nobody’s business', () => {
-  const plain = '1. Soak it for 15 minutes.\n2. Do 12-14 of them, 24/7, at 9:30.\n3. react 18.2 needs node 22, python 3.12 and ubuntu 22.04';
+  const plain =
+    '1. Soak it for 15 minutes.\n2. Do 12-14 of them, 24/7, at 9:30.\n3. react 18.2 needs node 22, python 3.12 and ubuntu 22.04';
   assert.deepEqual(strays(plain, 'build error\nnode is too old\n\nneeds 22', DAY), []);
 });
 test('no text a visitor can send keeps the machine busy', () => {

@@ -198,13 +198,15 @@ const CALLS = /\b(?:call|dial|phone|ring|text|contact|llama(?: al)?|appel(?:le|e
 export const callsHelp = s => CALLS.test(s); // for ordinary shows, where "the bank's helpline" is fine
 export const namesHelp = s => /(?<!\d)(?:911|999|112|111|113|110|119|988|000|116 ?\d{3})(?!\d)|\b(?:hot|help|life)-?lines?\b|samaritans|tel[eé]fono de la esperanza|sos amiti[eé]|telefonseelsorge|telefono amico/i.test(s);
 
+// A web address: by its ending, or by any ending with a path behind it. "java.io.File", "README.md" and "and/or" are not one.
+const SITE = /https?:\/\/\S+|\bwww\.\S+|\b(?:[a-z0-9-]+\.)+(?:com|org|net|gov|edu|info|eu|uk|co|io|ly|biz|xyz)(?:\.[a-z]{2})?\b(?!\.\w)(?:\/\S*)?|\b(?:[a-z0-9-]+\.)+[a-z]{2,}\/[\w-]\S*/gi;
 // The host must never invent contact details. Anything that looks like one becomes a blank, unless the viewer typed it.
 const DATE = /^(?:\d{4}[-./ ]\d{1,2}[-./ ]\d{1,2}|\d{1,2}[-./ ]\d{1,2}[-./ ]\d{2,4}|\d{4}\s*[-/]\s*\d{4}|97[89][\d -]+)(?:\s*-\s*(?:\d{4}[-./]\d{1,2}[-./]\d{1,2}))?\b/;
 export function scrub(s, typed = '') {
   const told = String(typed).toLowerCase(), blank = b => m => told.includes(m.toLowerCase().trim()) ? m : b;
   return String(s ?? '')
     .replace(/\b[\w.+-]+@[\w-]+\.[\w.]+\b/g, blank('[email address]'))
-    .replace(/https?:\/\/\S+|\bwww\.\S+|\b(?:[a-z0-9-]+\.)+(?:com|org|net|gov|edu|info|eu|uk)\b(?:\/\S*)?/gi, blank('[link]'))
+    .replace(SITE, m => { const end = /[.,;:!?)]+$/.exec(m)?.[0] || ''; return blank('[link]')(m.slice(0, m.length - end.length)) + end; })
     .replace(/((?:\b(?:order|reference|ref|account|policy|invoice|member(?:ship)?|claim|customer|booking)(?: (?:number|no\.?|id))?|\bnumber|\bno\.)\s*[:#]?\s*)?(?<![\w[])(\+?\(?\d[\d\s().-]{7,}\d)(?!\w)/gi,
       (m, what = '', n) => DATE.test(n.trim()) ? m : what + blank(what ? '[number]' : '[phone number]')(n))
     .replace(/(?<![\w[.-])\d{3}[-.]\d{4}(?![\w-])/g, blank('[phone number]'))

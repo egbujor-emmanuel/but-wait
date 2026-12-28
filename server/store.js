@@ -81,7 +81,7 @@ export function shelf(file, empty, { backup = true } = {}) {
 const owner = shelf('owner.json', EMPTY);
 export const { read, update } = owner;
 
-export const add = (text, { paper = '', soft = false, from = '' } = {}) => {
+export const add = (text, { paper = '', soft = false, looks = 0, from = '' } = {}) => {
   const t = cleanTask(text);
   if (!t) throw new Error('empty task');
   return update(s => ({
@@ -91,7 +91,7 @@ export const add = (text, { paper = '', soft = false, from = '' } = {}) => {
       {
         id: randomUUID(),
         text: t,
-        ...(paper ? { paper, soft } : {}),
+        ...(paper ? { paper, soft, looks } : {}),
         ...(from ? { from } : {}),
         added: Date.now(),
         skips: 0,
@@ -116,16 +116,22 @@ export const expire = (now, maxAge) =>
     ...s,
     tasks: s.tasks.map(t => (t.status === 'waiting' && t.show && now - (t.made || now) >= maxAge ? back(t, now) : t)),
   }));
-// Papers from the owner's Box that she has dealt with, and the names of the ones she had to leave for the owner.
+// Papers from the owner's Box: the ones she has dealt with, how often she has failed to read one, and the names her owner should look at.
+const setAside = (names = [], name, aside) => [...names.filter(n => n !== name), ...(aside ? [name] : [])].slice(-8);
 export const sawPaper = ({ id, sha1, name }, { aside = false } = {}) =>
   update(s => {
-    const was = s.box || {};
-    return {
-      ...s,
-      box: { seen: { ...was.seen, [id]: sha1 }, aside: [...(was.aside || []).filter(n => n !== name), ...(aside ? [name] : [])].slice(-8) },
-    };
+    const { seen, tries: { [id]: _, ...tries } = {}, aside: names } = s.box || {};
+    return { ...s, box: { seen: { ...seen, [id]: sha1 }, tries, aside: setAside(names, name, aside) } };
   });
-export const log = entry => update(s => ({ ...s, log: [...s.log, entry].slice(-200) }));
+const GIVE_NOTICE = 3; // failed nights before its owner is told. She keeps trying after that, when nothing newer is waiting
+export const missedPaper = ({ id, name }) =>
+  update(s => {
+    const { seen = {}, tries = {}, aside: names } = s.box || {},
+      n = (tries[id] || 0) + 1;
+    return { ...s, box: { seen, tries: { ...tries, [id]: n }, aside: setAside(names, name, n >= GIVE_NOTICE) } };
+  });
+/** One line for each night: writing it again replaces it. */
+export const log = entry => update(s => ({ ...s, log: [...s.log.filter(n => n.at !== entry.at), entry].slice(-200) }));
 export const setEpisode = episode => update(s => ({ ...s, episodes: [...(s.episodes || []), episode].slice(-14) }));
 
 export async function ownerKey() {

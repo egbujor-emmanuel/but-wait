@@ -2,6 +2,7 @@
 // Two models read it, separately. Code compares them, and a figure that only one of them saw is never treated as true.
 import { triage, isStop } from './safety.js';
 import { compare } from './figures.js';
+import { objectIn } from './json.js';
 
 export const MAX_PAPER = 2600;
 const SHORT = { what: 60, task: 110, fact: 140 };
@@ -47,7 +48,7 @@ const LEVELS = ['show', 'gentle', 'quiet', 'stop_abuse', 'stop_self'];
 
 /** One reader's answer, cleaned, or an error if it can't be used. */
 export function reading(raw) {
-  const o = JSON.parse(raw.slice(raw.indexOf('{'), raw.lastIndexOf('}') + 1));
+  const o = objectIn(raw);
   if (!LEVELS.includes(o.mode)) throw new Error('unusable reading');
   const facts = (Array.isArray(o.facts) ? o.facts : [])
     .map(f => line(f, SHORT.fact))

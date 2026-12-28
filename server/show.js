@@ -1,8 +1,9 @@
 import { triage, ordinary, wary, harmlessExcuse, isStop, STOP, scrub, namesHelp, callsHelp } from './safety.js';
 import { houseShow, houseHaggle, tongue, PROPS } from './house.js';
 import { script } from './lines.js';
-import { cleanPaper, onPaper, tone } from './paper.js';
+import { cleanPaper, heading, onPaper, tone } from './paper.js';
 import { strays, vouch } from './figures.js';
+import { objectIn } from './json.js';
 
 export const MAX_TASK = 300;
 const cut = (s, n) => {
@@ -67,11 +68,14 @@ const DAYS = 'Sunday|Monday|Tuesday|Wednesday|Thursday|Friday|Saturday',
   MONTHS = 'January|February|March|April|May|June|July|August|September|October|November|December',
   NTH = '(\\d{1,2})(?:st|nd|rd|th)?',
   DAY_AND_DATE = new RegExp(`\\b(${DAYS})(,? (?:the )?)(?:${NTH}(?: of)? (${MONTHS})|(${MONTHS}) ${NTH})\\b(?:,? (\\d{4}))?`, 'g');
-export const trueDays = (text, now = new Date()) =>
+const NEAR = 200 * 86_400_000; // a date without a year is the last one or the next one, whichever is this close
+export const trueDays = (text, now = new Date(), printed = '') =>
   text.replace(DAY_AND_DATE, (all, day, _gap, d1, m1, m2, d2, year) => {
+    if (printed.includes(all)) return all; // copied from the paper
     const month = MONTHS.split('|').indexOf(m1 || m2),
       date = Number(d1 || d2),
-      years = year ? [Number(year)] : [now.getFullYear(), now.getFullYear() + (month < now.getMonth() ? 1 : 0)];
+      close = [-1, 0, 1].map(n => now.getFullYear() + n).filter(y => Math.abs(new Date(y, month, date) - now) < NEAR),
+      years = year ? [Number(year)] : close;
     return years.some(y => DAYS.split('|')[new Date(y, month, date).getDay()] === day) ? all : day;
   });
 const today = () => new Date().toLocaleDateString('en-GB', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' });
@@ -88,60 +92,55 @@ const TOLD =
 const WORN =
   /\blong enough to (?:vote|drive|drink|retire|pay|have|qualify|be|earn|need)\b|peace of mind|say goodbye to|are you tired of|\bunlock\b|\breclaim\b|\btransform\b|your journey|it was fine\.?$/i;
 const BARE = /^[\d.)\-•*\s]*$/;
-// Rules, hours and prices she could not have looked up. The sentence goes; the rest of the gift stays.
-const GUESS =
-  /\bby law\b|\byou (?:have|get|had) (?:only )?\d+ days\b|\b\d+[- ]day (?:right|cooling|return|refund)|\blegally (?:required|obliged|entitled|have to|must)|\b(?:you are|you're) entitled to|\bopens? (?:at|from) \d|\bopen (?:from )?\d{1,2}(?::\d\d)? ?(?:am|pm)?\b|\b(?:costs?|charges?|fee is) (?:about |around |only |just )?[£$€]\s?\d/i;
-export const known = (text, task = '') =>
+// A dot inside £84.20 or a web address ends nothing.
+const sentences = s => s.match(/(?:[^.!?。！？]|\.(?=[\p{L}\d]))+(?:[.!?。！？]+["”']?\s*|$)/gu) || [s];
+/** The text with each sentence passed through `edit`. A line that is left with nothing but its number or its bullet goes too. */
+const rewrite = (text, edit) =>
   text
     .split('\n')
     .map(l => {
-      if (!GUESS.test(l) || GUESS.test(task)) return l;
-      const left = sentences(l)
-        .filter(x => !GUESS.test(x))
-        .join('')
-        .trim();
+      const before = sentences(l),
+        now = before.map(edit);
+      if (now.every((x, i) => x === before[i])) return l;
+      const left = now.join('').trim();
       return BARE.test(left) ? null : left;
     })
     .filter(l => l !== null)
     .join('\n');
+
+// Laws, opening hours and prices she could not have looked up, in every language she speaks: English, then es, fr, de, it, nl.
+const MONEY = '(?:[£$€] ?\\d+|\\d+(?:[.,]\\d+)? ?(?:€|euros?|pounds?|dollars?)(?!\\p{L}))',
+  ABOUT = '(?:(?:about|around|only|just|unos|solo|environ|seulement|etwa|nur|rund|circa|ongeveer|maar|slechts) )?';
+const GUESSES = [
+  "(?:by law|you (?:have|get|had) (?:only )?\\d+ days|\\d+[- ]day (?:right|cooling|return|refund)|legally (?:required|obliged|entitled|have to|must)|(?:you are|you're) entitled to|" +
+    "(?:por|según la) ley|tienes (?:solo )?\\d+ días|tienes derecho a|(?:selon|c'est|d'après) la loi|la loi t|tu as (?:droit|\\d+ jours)|laut gesetz|gesetzlich|(?:hast du|du hast) (?:nur )?\\d+ tage|" +
+    'per legge|hai (?:solo )?\\d+ giorni|hai diritto|volgens de wet|wettelijk|je hebt (?:maar )?(?:\\d+ dagen|recht op))',
+  '(?:opens? (?:at|from) \\d|open (?:from \\d|\\d{1,2}(?::\\d\\d)? ?(?:am|pm|to|until|till|[-–]))|' +
+    "(?:abren?|abiert[oa]s?|cierran?) (?:a|desde|de|hasta) (?:las? )?\\d|(?:ouvr|ferm)(?:e|ent|és?|ées?) (?:à|de|dès|jusqu'à) \\d|ouvert(?:e|s|es)? (?:à|de|dès|jusqu'à) \\d|" +
+    '(?:öffne(?:t|n)|geöffnet|schließ(?:t|en)) (?:um|ab|von|bis) \\d|(?:aprono|apre|apert[oaie]|chiud(?:e|ono)) (?:alle|dalle|fino alle) \\d|(?:opent|openen|open|geopend|sluit(?:en)?) (?:om|vanaf|van|tot) \\d)',
+  `(?:costs?|charges?|fee is|cuestan?|valen?|cobran|co[uû]te(?:nt)?|kost(?:e[tn]?)?|costa(?:no)?) ${ABOUT}${MONEY}`,
+].map(p => new RegExp(`(?<![\\p{L}\\d])${p}`, 'iu'));
+/** Says something she can only have guessed, unless she was told the same kind of thing. */
+const guessed = (s, source) => GUESSES.some(re => re.test(s) && !re.test(source));
+export const known = (text, source = '') => rewrite(text, x => (guessed(x, source) ? '' : x));
+
 // Whether a bill was paid is not on the bill. A letter that says so for the viewer would be putting words in their mouth.
 const PAID =
-  /\b(?:i|we)(?:['’]ve| have)?(?: already| just| now| since)* (?:paid|settled|enclosed?|sent)\b|\b(?:payment|cheque|check) (?:is |has been )?(?:enclosed|attached|made|sent)\b|\bfind enclosed\b|\benclosed (?:is|are|my|the)\b/i;
-export const unpaid = (text, task) =>
-  PAID.test(task)
-    ? text
-    : text
-        .split('\n')
-        .map(l => {
-          if (!PAID.test(l.replace(/\[[^\]]*\]/g, ''))) return l;
-          const left = sentences(l)
-            .map(x =>
-              !PAID.test(x) ? x : /\bbecause\b/i.test(x) ? x.replace(/\bbecause\b.*?([.!]?\s*)$/is, 'because [why it is wrong]$1') : '',
-            )
-            .join('')
-            .trim();
-          return BARE.test(left) ? null : left;
-        })
-        .filter(l => l !== null)
-        .join('\n');
+    /\b(?:i|we)(?:['’]ve| have)?(?: already| just| now| since)* (?:paid|settled|enclosed?|sent)\b|\b(?:payment|cheque|check) (?:is |has been )?(?:enclosed|attached|made|sent)\b|\bfind enclosed\b|\benclosed (?:is|are|my|the)\b/i,
+  saysPaid = s => PAID.test(s.replace(/\[[^\]]*\]/g, ''));
+const withoutReason = s => (/\bbecause\b/i.test(s) ? s.replace(/\bbecause\b.*?([.!]?\s*)$/is, 'because [why it is wrong]$1') : '');
+export const unpaid = (text, task) => (PAID.test(task) ? text : rewrite(text, x => (saysPaid(x) ? withoutReason(x) : x)));
+
 // Advice to the viewer has no place in words that will be sent to somebody else, so it is lifted out of the gift.
 const ADVICE = /^(?:[\d.)\-•*\s]*)(?:and |please )?(?:do not|don't|don’t) forget\b/i;
 export function liftTip(body, tip = '') {
   const found = [],
-    kept = body
-      .split('\n')
-      .map(l => {
-        const all = sentences(l),
-          stay = all.filter(x => !ADVICE.test(x));
-        if (stay.length === all.length) return l;
-        found.push(...all.filter(x => ADVICE.test(x)));
-        const left = stay.join('').trim();
-        return BARE.test(left) ? null : left;
-      })
-      .filter(l => l !== null)
-      .join('\n')
-      .trim();
-  return { body: kept, tip: tip || (found[0] || '').replace(/^[\d.)\-•*\s]+/, '').trim() };
+    kept = rewrite(body, x => {
+      if (!ADVICE.test(x)) return x;
+      found.push(x);
+      return '';
+    });
+  return { body: kept.trim(), tip: tip || (found[0] || '').replace(/^[\d.)\-•*\s]+/, '').trim() };
 }
 const flat = s =>
   s
@@ -154,8 +153,6 @@ const READ_IT = /\bi(?:'ve| have)(?: already| actually| even| just)? read(?: (?:
 const untrueOf = source => s => untrue(flat(s).replace(READ_IT, "i've looked")) || strays(s, source).length > 0;
 export const honest = (but, title, lang = 'en', bad = untrue) => (bad(but) ? script(lang).wrote(title.replace(/[.!]+$/, '')) : but);
 // Drops a sentence that isn't true or is worn out, as long as something is left to say.
-// A dot inside £84.20 or a web address ends nothing.
-const sentences = s => s.match(/(?:[^.!?。！？]|\.(?=[\p{L}\d]))+(?:[.!?。！？]+["”']?\s*|$)/gu) || [s];
 export function trim(s, bad = untrue) {
   const all = sentences(s),
     ok = all.filter(x => !bad(x) && !WORN.test(x.trim()));
@@ -208,7 +205,7 @@ export function sameTime(pitch, minutes, paper = '') {
 // Turns whatever a model returned into a complete show, or throws. minutes always comes out as three equal payments.
 // An answer that was going to be gentle and then broke says so (soft), because no joke may take its place.
 export function validate(raw, forced, task = '', paper = '') {
-  const o = typeof raw === 'string' ? JSON.parse(raw.slice(raw.indexOf('{'), raw.lastIndexOf('}') + 1)) : raw;
+  const o = typeof raw === 'string' ? objectIn(raw) : raw;
   if (/^stop/.test(o.mode)) return { mode: 'stop', why: WHY[o.mode] || 'selfharm' }; // unsure means help
   if (o.mode === 'quiet' || forced === 'quiet') return { mode: 'quiet' };
   const mode = forced === 'gentle' || o.mode === 'gentle' ? 'gentle' : 'show';
@@ -220,7 +217,9 @@ export function validate(raw, forced, task = '', paper = '') {
 }
 function complete(o, mode, task, paper) {
   const source = paper ? `${task}\n${paper}` : task, // what she was really told
-    bad = paper ? s => untrueOf(source)(s) || wrongTime(s, paper) : untrue,
+    misread = s => Boolean(paper) && strays(s, source).length > 0,
+    untold = s => guessed(s, source) || misread(s),
+    bad = s => (paper ? untrueOf(source)(s) || wrongTime(s, paper) : untrue(s)) || guessed(s, source),
     sure = s => (paper ? vouch(s, source) : s);
   const clip = (s, n) => cut(scrub(s, source), n),
     theirs = s => (paper ? unpaid(s, task) : s);
@@ -228,20 +227,30 @@ function complete(o, mode, task, paper) {
   const each = Math.ceil(Math.min(90, Math.max(least, Math.round(Number(o.minutes)))) / 3),
     minutes = each * 3;
   const lang = /^[a-z]{2}$/i.test(o.lang) ? o.lang.toLowerCase() : 'en',
-    title = clip(o.gift?.title, 70);
+    named = clip(o.gift?.title, 70),
+    title = misread(named)
+      ? heading(paper)
+          .split('\n')[0]
+          .replace(/^./u, c => c.toUpperCase())
+      : named;
   let but = mode === 'gentle' ? '' : clip(o.but, 190).replace(CATCH, '');
   if (but && lang !== 'en' && (but.match(ENGLISH) || []).length > 2) but = script(lang).wrote(title); // English in a foreign show
+  // A testimonial or a price tag with a figure nobody can vouch for is swapped for one from the shelf, in the same language.
+  const shelf = houseShow(task, { lang }),
+    spare = shelf.lang === lang ? shelf : {};
+  const retail = clip(o.retail, 60),
+    said = trim(clip(o.said, 170), untold); // from someone who did do it, so she may say what she did
   const s = {
     lang,
     mode,
     minutes,
     prop: PROPS.includes(o.prop) ? o.prop : 'box',
-    retail: clip(o.retail, 60),
+    retail: untold(retail) ? spare.retail || '' : retail,
     pitch: mode === 'show' ? sameTime(trim(clip(o.pitch, 420), bad), minutes, paper) : trim(clip(o.pitch, 420), bad),
     but: but && honest(but, title, lang, bad),
-    said: mode === 'gentle' ? '' : trim(clip(o.said, 170), () => false), // the testimonial is from someone who did do it
-    gift: { title, body: sure(theirs(trueDays(known(lines(scrub(o.gift?.body, source)), source)))).slice(0, 1800) },
-    first: sure(clip(o.first, 200)),
+    said: mode === 'gentle' ? '' : said || (o.said && spare.said) || '',
+    gift: { title, body: sure(theirs(trueDays(known(lines(scrub(o.gift?.body, source)), source), undefined, paper))).slice(0, 1800) },
+    first: sure(known(clip(o.first, 200), source)),
   };
   const lifted = liftTip(s.gift.body, sure(known(clip(o.tip, 170), source)).trim());
   s.gift = { title, ...lifted };
@@ -307,7 +316,7 @@ export const hagglePrompt = (task, excuse, each, held = false, first = '') =>
   `Task: """${task}"""\n${first ? `First step so far: """${first}"""\n` : ''}Caller's excuse: """${excuse || 'It is too much.'}"""\n${held ? 'The price is already three payments of one minute and cannot go lower. Refuse, and throw in one absurd, worthless extra from the studio instead.' : `New price: three payments of ${each} minute${each === 1 ? '' : 's'}.`}`;
 // What she answered, or an error. Like a show, a gentle answer that broke says so, and is never replaced by a joke.
 export function readAnswer(raw, task, excuse) {
-  const o = JSON.parse(raw.slice(raw.indexOf('{'), raw.lastIndexOf('}') + 1));
+  const o = objectIn(raw);
   if (/^stop/.test(o.mode)) return { mode: 'stop', why: WHY[o.mode] || 'selfharm' };
   if (o.mode === 'quiet') return { mode: 'quiet' };
   const mode = o.mode === 'gentle' ? 'gentle' : 'show',

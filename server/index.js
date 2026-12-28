@@ -10,7 +10,8 @@ import { writer, answer, hear, readPaper, ownersBox, status, warmUp } from './co
 import { audio, kept } from './voice.js';
 import { parts, voiceFor, recording, script, LINES } from './lines.js';
 import * as store from './store.js';
-import { nightShift, prepare } from './night.js';
+import { nightShift } from './night.js';
+import { prepare } from './prepare.js';
 import { choose } from './choose.js';
 import * as guests from './guests.js';
 import { triage, isStop, STOP } from './safety.js';
@@ -42,13 +43,15 @@ const zip = promisify(gzip),
   ZIPS = /^(text\/|application\/(json|manifest)|image\/svg)/;
 
 // Shows live here only so their voice lines can be played back. A visitor's task is written to disk only if they leave it with her overnight.
-const onAir = new Map();
+const onAir = new Map(),
+  MOST_ON_AIR = 2000; // more than a day's allowance of shows and haggles, so nobody can push somebody else's off the air
 const hold = (id, lang, lines) => {
   onAir.set(id, { lang, lines });
-  if (onAir.size > 400) onAir.delete(onAir.keys().next().value);
+  if (onAir.size > MOST_ON_AIR) onAir.delete(onAir.keys().next().value);
   return id;
 };
-const air = (show, id = randomUUID()) => ({ id: hold(id, show.lang, parts(show)), ...show });
+/** A show on its way to a page. The house reel plays from its own recordings, so its lines are not kept here. */
+const air = (show, id = randomUUID()) => ({ id: show.source === 'house' ? id : hold(id, show.lang, parts(show)), ...show });
 
 // Each kind of call has an allowance: for everyone in a day, for one person in a day, and for one person in a minute.
 const LIMIT = {
@@ -59,7 +62,7 @@ const LIMIT = {
   papers: [300, 30, 6],
   sound: [5000, 60, 20],
   left: [80, 4, 3],
-  looks: [6000, 300, 40],
+  looks: [100_000, 300, 40],
 };
 const READABLE = new Set(['image/jpeg', 'image/png', 'image/webp', 'image/heic', 'image/heif', 'application/pdf', 'text/plain']);
 const MOST_PAPER = 6_000_000;
@@ -142,14 +145,14 @@ const cookie = req => {
     return '';
   }
 };
-const shown = b => ({ paper: cleanPaper(b?.paper), soft: b?.soft === true });
 const count = (n, max) => Math.min(max, Math.max(0, n | 0));
+const shown = b => ({ paper: cleanPaper(b?.paper), soft: b?.soft === true, looks: count(b?.looks, 2) }); // looks: how many readers could read it
 
 let episode = { at: 0, files: new Set() };
 async function lastNight() {
   // the open show, with the names of its recordings
   const { episodes = [] } = await store.read(),
-    e = episodes.at(-1);
+    e = episodes.filter(x => x.trigger === 'schedule').at(-1); // one we started ourselves is not last night's work
   if (!e) return null;
   const voices = {};
   for (const [part, text] of Object.entries(parts(e.show))) {
@@ -169,6 +172,7 @@ const place = g => ({
   task: g.task,
   paper: g.paper || '',
   soft: Boolean(g.soft),
+  looks: g.looks || 0,
   added: g.added,
   until: g.added + guests.KEPT_DAYS * 86_400_000,
   skips: g.skips,
@@ -191,7 +195,9 @@ async function tonight(req, res, act) {
       ? send(res, 200, { key, ...place(await guests.find(key)) })
       : send(res, 429, { error: 'Her hands are full tonight. Your list is safe here, so try again tomorrow.' });
   }
-  if (!KEY.test(b.key) || !allow(req, 'looks')) return send(res, 404, { error: 'gone' });
+  if (!KEY.test(b.key)) return send(res, 404, { error: 'gone' });
+  // Too many knocks is not the same as gone, and a task can always be taken back.
+  if (act !== 'forget' && !allow(req, 'looks')) return send(res, 429, { error: 'Give her a minute, then try again.' });
   let g = await guests.find(b.key);
   if (!g) return send(res, 404, { error: 'gone' });
   if (act === 'forget') {
@@ -207,7 +213,7 @@ async function tonight(req, res, act) {
       soft: g.soft,
       ...(mayWrite(req, 3) ? {} : { write: null }),
     });
-    busy = Boolean(did.show.busy);
+    busy = Boolean(did.shelf); // nothing prewritten is passed off as her work on this one
     if (!busy) await guests.finish(g.h, g.skips, did, 'woken');
   }
   g = await guests.find(b.key);
@@ -264,8 +270,9 @@ async function api(req, res, url) {
     // the caller's voice, turned into words and dropped
     const type = String(req.headers['content-type'] || '').split(';')[0];
     if (!/^audio\/[\w.+-]+$/.test(type)) return send(res, 400, { error: 'That was not a sound.' });
+    if (!allow(req, 'calls')) return send(res, 200, { text: '' }); // before the sound is taken in, not after
     const sound = await bytes(req, 1_500_000);
-    if (sound.length < 800 || !allow(req, 'calls')) return send(res, 200, { text: '' });
+    if (sound.length < 800) return send(res, 200, { text: '' });
     try {
       return send(res, 200, { text: cleanTask(await hear(sound, type)) });
     } catch (e) {
@@ -413,7 +420,7 @@ async function files(req, res, url) {
   if (!p || p === 'my-channel') p = 'index.html';
   else if (!extname(p)) p += '.html';
   // The house reel is also sent to the browser, so a show can start even if this server stops answering.
-  const reel = /^house[\\/](house|safety|show|lines|choose|chores|paper|figures)\.js$/.exec(p);
+  const reel = /^house[\\/](house|safety|show|lines|choose|chores|paper|figures|json)\.js$/.exec(p);
   let f = reel ? join(import.meta.dirname, reel[1] + '.js') : join(PUBLIC, p);
   if (!reel && !f.startsWith(PUBLIC)) return send(res, 404, { error: 'Not found.' });
   const name = /^voice[\\/]([0-9a-f]{32}\.mp3)$/.exec(p)?.[1];
@@ -447,7 +454,8 @@ export const server = http.createServer(async (req, res) => {
   }
 });
 if (process.argv[1] === import.meta.filename)
-  server.listen(Number(process.env.PORT || 8080), '0.0.0.0', () => {
-    console.log('on air');
+  server.listen(Number(process.env.PORT || 8080), '0.0.0.0', async () => {
+    console.log(`on air, port ${server.address().port}`);
     warmUp();
+    await store.ownerKey(); // so a new owner finds the key to their channel on the disk
   });

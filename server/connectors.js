@@ -198,11 +198,13 @@ export function race(writers, { check = () => {}, headStart = HEAD_START } = {})
     let next = 0,
       open = 0,
       timer,
+      over = false,
       soft = false,
       until = Infinity; // the earliest moment any of them is worth asking again
     const failed = [];
     const start = () => {
       clearTimeout(timer);
+      if (over) return; // somebody has answered, so nobody else is asked
       if (next >= writers.length) {
         if (!open) reject(Object.assign(new Error(failed.join('; ') || 'no writer connected'), { soft, until }));
         return;
@@ -215,6 +217,7 @@ export function race(writers, { check = () => {}, headStart = HEAD_START } = {})
         .then(raw => {
           if (!raw) throw new Error(`${by} said nothing`);
           check(raw);
+          over = true;
           clearTimeout(timer);
           resolve({ raw, by });
         })
@@ -305,12 +308,15 @@ export function lookTwice(readers, { patience = SECOND_LOOK } = {}) {
       failed = [];
     let open = 0,
       timer,
+      over = false,
       until = Infinity;
     const done = () => {
+      over = true;
       clearTimeout(timer);
       good.length ? resolve(good) : reject(Object.assign(new Error(failed.join('; ') || 'nobody could read it'), { until }));
     };
     const start = () => {
+      if (over) return;
       const next = queue.shift();
       if (!next) return void (open || done());
       const [by, fn] = next;

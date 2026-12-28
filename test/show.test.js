@@ -3,8 +3,8 @@ import assert from 'node:assert/strict';
 import { makeShow, validate } from '../server/show.js';
 import { triage } from '../server/safety.js';
 import { parts, script } from '../server/lines.js';
-import { makeHaggle, honest, trim } from '../server/show.js';
-import { race } from '../server/connectors.js';
+import { makeHaggle, honest, readAnswer, trim } from '../server/show.js';
+import { lookTwice, race } from '../server/connectors.js';
 const INPUTS = [
   'renew my passport',
   'call the dentist',
@@ -274,6 +274,40 @@ test('a slow, broken or silent writer is overtaken by the next one', async () =>
     ),
   );
 });
+test('once there is an answer, nobody else is asked', async () => {
+  const asked = [],
+    later = (ms, f) => new Promise((ok, no) => setTimeout(() => f(ok, no), ms)),
+    fine = '{"mode":"show","readable":true,"what":"bill","task":"pay it","facts":[],"text":"x"}';
+  const spare = name => async () => {
+    asked.push(name);
+    return fine;
+  };
+  const slow = () => later(60, (_, no) => no(new Error('too late')));
+  const won = await race(
+    [
+      ['slow', slow],
+      ['quick', () => later(1, ok => ok(fine))],
+      ['spare writer', spare('writer')],
+    ],
+    { headStart: 25 },
+  );
+  assert.equal(won.by, 'quick');
+  const seen = await lookTwice(
+    [
+      ['quick', () => later(1, ok => ok(fine))],
+      ['slow', slow],
+      ['spare reader', spare('reader')],
+    ],
+    { patience: 5 },
+  );
+  assert.equal(seen.length, 1);
+  await new Promise(r => setTimeout(r, 90));
+  assert.deepEqual(asked, []);
+});
+test('a broken answer is never quoted in an error, because it may hold what the viewer typed', async () => {
+  for (const f of [() => validate('{"mode":"show","pitch":"zebra-secret'), () => readAnswer('{"line":zebra-secret}', 'x', 'y')])
+    assert.throws(f, e => !/zebra/.test(e.message));
+});
 test('validate strips a doubled catchphrase', () => {
   const s = validate({
     mode: 'show',
@@ -340,6 +374,52 @@ test('opening hours, laws and prices she could not know are taken out of the gif
   );
   assert.equal(known('It opens at 9.', 'post office opens at 9, send the parcel'), 'It opens at 9.');
   assert.equal(known('Please reply within 14 days.'), 'Please reply within 14 days.');
+});
+const FULL = {
+  mode: 'show',
+  minutes: 9,
+  prop: 'letter',
+  retail: 'a jolt at every envelope',
+  pitch: 'It has a window in it.',
+  but: "I've already written the letter.",
+  said: 'It took one song.',
+  first: 'Find the envelope.',
+  gift: { title: 'Your letter', body: 'Dear [name],\nPlease send me a new card.\nThank you' },
+};
+test('nor are they said out loud, in any language she speaks', () => {
+  const say = o => {
+    const s = validate({ ...FULL, ...o }, 'show', 'renew my card');
+    return [s.pitch, s.first, s.said];
+  };
+  assert.deepEqual(
+    say({
+      pitch: 'They open at 9 and it costs £40. It has a window in it.',
+      first: 'By law you have 14 days. Find the envelope.',
+      said: 'It cost £12. It took one song.',
+    }),
+    ['It has a window in it.', 'Find the envelope.', 'It took one song.'],
+  );
+  for (const [guess, fine] of [
+    ['Abren a las 9.', 'Busca el sobre.'],
+    ['Por ley tienes 14 días.', 'Busca el sobre.'],
+    ['Cuesta 40 euros.', 'Busca el sobre.'],
+    ["Ils ouvrent à 9 h et c'est la loi.", "Trouve l'enveloppe."],
+    ['Ça coûte environ 40 €.', "Trouve l'enveloppe."],
+    ['Das Amt öffnet um 9 Uhr.', 'Such den Umschlag.'],
+    ['Laut Gesetz hast du 14 Tage.', 'Such den Umschlag.'],
+    ['Aprono alle 9.', 'Cerca la busta.'],
+    ['Costa circa 40 euro.', 'Cerca la busta.'],
+    ['Ze zijn open vanaf 9 uur.', 'Zoek de envelop.'],
+    ['Het kost ongeveer € 40.', 'Zoek de envelop.'],
+  ])
+    assert.equal(say({ first: `${guess} ${fine}` })[1], fine);
+  for (const step of [
+    'Open 3 drawers and empty them.',
+    'Open 2 tabs: the form and your email.',
+    'Öffne die 3 Schubladen.',
+    'Abre 2 cajones.',
+  ])
+    assert.equal(say({ first: step })[1], step);
 });
 test('true sentences about the viewer stay', () => {
   for (const x of [
@@ -422,6 +502,9 @@ test('a weekday and a date that do not belong together lose the date', async () 
   assert.equal(trueDays('I would like Friday, December 31, off.', now), 'I would like Friday, off.');
   for (const right of ['Thursday 31 December', 'Friday, January 1', 'Friday the 1st of January 2027', 'Friday', '31 December'])
     assert.equal(trueDays(right, now), right);
+  assert.equal(trueDays('Free on Friday, 2 January?', now), 'Free on Friday?', 'right for last January, and wrong for this one');
+  for (const right of ['Monday 14 September', 'Saturday 2 January']) assert.equal(trueDays(right, now), right);
+  assert.equal(trueDays('Your letter of Friday, 2 January', now, 'Friday, 2 January\nDear customer'), 'Your letter of Friday, 2 January');
 });
 
 test('writers who are done for the day are not waited for, and one who may come back is', async () => {
