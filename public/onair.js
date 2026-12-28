@@ -8,7 +8,7 @@ import { find, keep, patch, shown, takeBack } from './list.js';
 import { live } from './live.js';
 import { look, triage } from './mood.js';
 import { $, bullets, gsap, hide, plural, settle, show, still, toTop, wait } from './page.js';
-import { knock, post } from './sprite.js';
+import { ask, there } from './sprite.js';
 import { bookmark, bookmarked, dim, forget, light, line, quietly, reset, say, stage, state, voicesFor, words } from './studio.js';
 
 /* ---- where a show comes from ---- */
@@ -23,10 +23,9 @@ async function ownSample(task) {
 }
 async function getShow(task, item) {
   const { skips = 0, last = '' } = item || {};
-  if (live.up === false) await Promise.race([knock(), wait(2500)]); // she may be back; if not, tonight's show comes from this page
-  if (live.up !== false)
+  if (await there())
     try {
-      const s = await post('/api/pitch', { task, skips, last, ...shown(item) }, 14_000);
+      const s = await ask('/api/pitch', { task, skips, last, ...shown(item) }, 14_000);
       live.up = true;
       return s.busy && item?.sample ? ownSample(task).catch(() => s) : s;
     } catch {

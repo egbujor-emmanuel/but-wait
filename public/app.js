@@ -215,3 +215,4 @@ firstScreen();
 for (const part of ['/house/show.js', '/house/choose.js']) import(part).catch(() => {}); // so a show can start even if she stops answering
 if (!still) smoothScroll();
 if (OWNER) ownersChannel();
+dispatchEvent(new Event('started')); // start.js is waiting to hear it

@@ -2,6 +2,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
+import { runInNewContext } from 'node:vm';
 import { eventFile } from '../public/calendar.js';
 import { withoutPlace } from '../public/heic.js';
 
@@ -98,4 +99,89 @@ test('every file the page needs is asked for at once, and nothing it does not ne
   const files = [...needed('/app.js')].filter(f => f !== '/app.js').sort(),
     named = [...source('/index.html').matchAll(/rel="modulepreload" href="([^"]+)"/g)].map(m => m[1]).sort();
   assert.deepEqual(named, files);
+  assert.equal(source('/index.html').match(/<script[^>]*src="([^"]+)"/)[1], '/start.js', 'the one that watches over the rest comes first');
+});
+
+/* The first seconds of the page, with just enough of a browser around them. */
+function opening(kept = {}, { storage = true } = {}) {
+  const heard = {},
+    later = [],
+    seen = { reloads: 0, clicks: [], kept: { ...kept } },
+    task = { value: '' },
+    note = { textContent: '' },
+    buttons = ['go', 'idea'].map(id => ({ id, click: () => seen.clicks.push(id), closest: () => buttons.find(b => b.id === id) }));
+  const blocked = () => {
+    throw new Error('storage is blocked');
+  };
+  runInNewContext(readFileSync(new URL('../public/start.js', import.meta.url), 'utf8'), {
+    addEventListener: (type, f) => (heard[type] = f),
+    setTimeout: (f, ms) => ms < 10_000 && later.push(f),
+    location: { reload: () => seen.reloads++ },
+    document: { getElementById: id => ({ task, 'call-note': note })[id], querySelectorAll: () => buttons },
+    sessionStorage: storage
+      ? {
+          getItem: k => seen.kept[k] ?? null,
+          setItem: (k, v) => (seen.kept[k] = String(v)),
+          removeItem: k => delete seen.kept[k],
+        }
+      : { getItem: blocked, setItem: blocked, removeItem: blocked },
+  });
+  const pause = () => later.splice(0).forEach(f => f());
+  return {
+    seen,
+    task,
+    note,
+    buttons,
+    pause,
+    happens: (type, e = {}) => heard[type]({ preventDefault: () => (seen.stopped = true), ...e }),
+  };
+}
+test('a page whose files did not all arrive is asked for again, three times at most, and keeps what was typed', () => {
+  let kept = {};
+  for (let n = 0; n < 3; n++) {
+    const page = opening(kept);
+    if (n) assert.equal(page.task.value, 'cancel the gym', 'still in the box after a new start');
+    page.happens('load');
+    assert.equal(page.seen.reloads, 0, 'after a moment, not at once');
+    page.task.value = 'cancel the gym'; // typed in that moment, and kept all the same
+    page.pause();
+    assert.equal(page.seen.reloads, 1);
+    kept = page.seen.kept;
+  }
+  const last = opening(kept);
+  last.happens('load');
+  last.pause();
+  assert.equal(last.seen.reloads, 0, 'it does not go on for ever');
+  assert.match(last.note.textContent, /reload/i);
+  const blocked = opening({}, { storage: false });
+  blocked.happens('load');
+  blocked.pause();
+  assert.equal(blocked.seen.reloads, 0, 'with nowhere to count, it says so and leaves it at that');
+  assert.match(blocked.note.textContent, /reload/i);
+});
+test('a button pressed before the page is ready does its job once it is', () => {
+  const page = opening();
+  page.happens('click', { target: page.buttons[0] });
+  page.happens('submit');
+  assert.ok(page.seen.stopped, 'the browser does not send the form away');
+  assert.deepEqual(page.seen.clicks, []);
+  page.happens('started');
+  assert.deepEqual(page.seen.clicks, ['go']);
+  assert.deepEqual(page.seen.kept, {}, 'nothing is left behind');
+  page.happens('load');
+  page.pause();
+  assert.equal(page.seen.reloads, 0, 'a page that has started is left alone');
+  const slow = opening();
+  slow.happens('load');
+  slow.happens('started');
+  slow.pause();
+  assert.equal(slow.seen.reloads, 0, 'and so is one that starts in the last moment');
+  const early = opening();
+  early.task.value = 'call my aunt';
+  early.happens('click', { target: early.buttons[1] });
+  early.happens('load');
+  early.pause();
+  const again = opening(early.seen.kept);
+  again.happens('started');
+  assert.deepEqual([again.task.value, again.seen.clicks], ['call my aunt', ['idea']], 'even across a new start');
 });

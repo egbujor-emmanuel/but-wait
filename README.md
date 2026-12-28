@@ -112,6 +112,7 @@ With no AI to read a sentence, a list of dangerous words is never long enough. S
 | She can't make it out | She says so, and you can type what it is |
 | The voice service is down | Her 177 prewritten lines are recorded and ship with the page, and everything she says is also on screen |
 | The Sprite stops answering while the page is open | The page carries on by itself with a prewritten show |
+| Part of the page doesn't arrive | It is asked for again, up to three times. What you typed is still there, and a button you pressed too early does its job once the page is ready |
 
 On 26 December we ran the same 40 tasks through the live writers twice, one every five seconds, including blunt, vague, foreign-language and unsafe ones. In the evening two were stopped and the other 38 all got a complete show: the AI wrote 36, and two were deliberately the calm plan. The median wait for a script was 1.6 seconds and the longest was 8.5. In the afternoon Google was overloaded for part of the run, and four of 39 came from the shelf because no writer answered, three of them as the calm plan. A fifth, `quit`, got the calm plan on purpose. After that we made her ask busy writers again. Every answer is in [the evening run](evidence/forty-tasks-2026-12-26-evening.json) and [the afternoon run](evidence/forty-tasks-2026-12-26-afternoon.json).
 
@@ -165,6 +166,7 @@ Your private channel is at `/my-channel`, and its key is in `/home/sprite/data/o
 | `server/connectors.js` | Every call through the Sprite's gateway |
 | `server/lines.js`, `server/voice.js` | What she says out loud, and in which voice |
 | `public/app.js` | The page: which button does what, and what happens when it opens |
+| `public/start.js` | The first seconds: asks again for whatever didn't arrive, and keeps what was typed or pressed |
 | `public/caller.js` | What you bring her: typed words, your voice, a picture, a PDF |
 | `public/photo.js`, `public/heic.js` | Make a picture smaller in the browser, and take out where and when it was taken |
 | `public/onair.js`, `public/haggle.js`, `public/deal.js` | One show, from the hold music to the two minutes on the clock |

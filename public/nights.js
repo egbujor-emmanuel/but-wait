@@ -5,7 +5,7 @@ import { live } from './live.js';
 import { heavy } from './mood.js';
 import { air } from './onair.js';
 import { $, bullets, lost, make, OWNER, show, still, toTop, wait } from './page.js';
-import { get, post } from './sprite.js';
+import { ask, get, there } from './sprite.js';
 import { press, voicesFor } from './studio.js';
 
 const DAY = 86_400_000,
@@ -72,10 +72,10 @@ async function visitorsNight(button) {
 }
 /** Her Sprite picks one and works on it. If it doesn't answer, the same rules are run on this page. */
 async function nightFor(tasks) {
-  if (live.up !== false)
+  if (await there(8000))
     try {
       const sent = tasks.map(t => ({ text: t.text, skips: t.skips, last: t.last, days: (Date.now() - t.added) / DAY, ...shown(t) }));
-      return await post('/api/night', { tasks: sent }, 45_000);
+      return await ask('/api/night', { tasks: sent }, 45_000);
     } catch {
       live.up = false;
     }

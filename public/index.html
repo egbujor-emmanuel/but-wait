@@ -15,7 +15,7 @@
 <link rel="preload" href="/fonts/caprasimo-latin-400-normal.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="stylesheet" href="/app.css">
 <link rel="modulepreload" href="/live.js"><link rel="modulepreload" href="/page.js"><link rel="modulepreload" href="/mood.js"><link rel="modulepreload" href="/sprite.js"><link rel="modulepreload" href="/list.js"><link rel="modulepreload" href="/stage.js"><link rel="modulepreload" href="/props.js"><link rel="modulepreload" href="/audio.js"><link rel="modulepreload" href="/studio.js"><link rel="modulepreload" href="/gift.js"><link rel="modulepreload" href="/onair.js"><link rel="modulepreload" href="/haggle.js"><link rel="modulepreload" href="/calendar.js"><link rel="modulepreload" href="/overnight.js"><link rel="modulepreload" href="/deal.js"><link rel="modulepreload" href="/photo.js"><link rel="modulepreload" href="/heic.js"><link rel="modulepreload" href="/caller.js"><link rel="modulepreload" href="/nights.js"><link rel="modulepreload" href="/rows.js"><link rel="modulepreload" href="/ticker.js"><link rel="modulepreload" href="/house/lines.js"><link rel="modulepreload" href="/house/safety.js"><link rel="modulepreload" href="/house/chores.js"><link rel="modulepreload" href="/house/paper.js"><link rel="modulepreload" href="/house/figures.js"><link rel="modulepreload" href="/house/json.js">
-<script src="/vendor/gsap.min.js" defer></script><script src="/vendor/lenis.min.js" defer></script><script type="module" src="/app.js"></script>
+<script type="module" src="/start.js"></script><script src="/vendor/gsap.min.js" defer></script><script src="/vendor/lenis.min.js" defer></script><script type="module" src="/app.js"></script>
 </head>
 <body data-state="idle">
 <a class="skip" href="#lineup">Skip to your line-up</a>
@@ -24,9 +24,9 @@
   <section class="panel" aria-label="Order panel">
     <header><h1 id="name" tabindex="-1"><svg viewBox="0 0 64 64" aria-hidden="true"><path d="M8 14Q8 6 16 6H48Q56 6 56 14V36Q56 44 48 44H30L16 58V44Q8 44 8 36Z" fill="#CF2A22"/><circle cx="20" cy="25" r="4.5" fill="#FFE08A"/><circle cx="32" cy="25" r="4.5" fill="#FFE08A"/><circle cx="44" cy="25" r="4.5" fill="#FFE08A"/></svg>But Wait</h1>
       <button id="sound" type="button"></button></header>
-    <form id="order" autocomplete="off">
+    <form id="order" method="dialog" autocomplete="off">
       <label for="task">What have you been putting off?</label>
-      <input id="task" name="task" maxlength="300" required placeholder="book the dentist" enterkeyhint="go">
+      <input id="task" maxlength="300" required placeholder="book the dentist" enterkeyhint="go">
       <button class="big" type="submit">Put it on air</button>
       <div class="pair"><button id="call" class="second" type="button" hidden>Or say it</button><button id="photo" class="second" type="button" aria-describedby="photo-hint">Or show it</button></div><input id="file" type="file" accept="image/*,application/pdf,text/plain,.txt,.log,.eml,.md" hidden>
       <p id="call-note" class="note" role="status"></p>
@@ -61,7 +61,7 @@
   <section id="lineup" aria-labelledby="lineup-h">
     <h2 id="lineup-h" tabindex="-1">Your line-up</h2>
     <p id="lineup-note">Everything you've put on air tonight. This list stays in your browser. Nothing on it is saved on our machine unless you leave one with her overnight, and then only that one, for seven days or until you take it back. To make a show, your task is sent to Google Gemini for the words, or to Groq when Gemini is busy, and to Deepgram for the voice. A picture or file you show her goes to Gemini or Groq to be read and is not kept on our machine. They may keep what they are sent, so cover anything private first.</p>
-    <form id="add"><label for="add-task" class="sr">Add another task</label><input id="add-task" maxlength="300" required placeholder="something else you're avoiding"><button type="submit">Add</button></form>
+    <form id="add" method="dialog"><label for="add-task" class="sr">Add another task</label><input id="add-task" maxlength="300" required placeholder="something else you're avoiding"><button type="submit">Add</button></form>
     <ul id="list"></ul>
     <p id="empty">Nothing here yet. Put one thing on air and it will turn up on this list.</p>
     <button id="night" class="big" type="button" hidden>Run the night shift now</button>
