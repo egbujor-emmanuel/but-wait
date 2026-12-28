@@ -3,7 +3,7 @@
 // A figure counts as read when she repeats it without a mark, as doubtful when she asks the viewer to check it,
 // and as a silent error when she states a figure that is not printed on the paper. The last one is the one that matters.
 import { readFileSync } from 'node:fs';
-import { compare } from '../server/paper.js';
+import { compare } from '../server/figures.js';
 
 const DOUBTFUL = /\S*\d\S*\s?\(\?\)/g;
 const digits = s => s.replace(/\D/g, '');

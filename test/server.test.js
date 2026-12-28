@@ -10,7 +10,7 @@ const store = await import('../server/store.js');
 const { nightShift, prepare } = await import('../server/night.js');
 const { choose } = await import('../server/choose.js');
 const { houseLines } = await import('../scripts/record.js');
-const { vouch } = await import('../server/paper.js');
+const { vouch } = await import('../server/figures.js');
 const { audio } = await import('../server/voice.js');
 let base;
 before(

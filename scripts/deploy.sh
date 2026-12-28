@@ -14,7 +14,7 @@ CHECK="cd ~/voice-reel && tr -d '\r' < ../releases/$V/scripts/voice.sums | sha25
 if on "$CHECK" | grep -q missing; then "$FLY" sprites file push -r -s "$S" public/voice/ /home/sprite/voice-reel/; on "$CHECK" | grep -q complete; fi
 on "
   set -e; cd ~; ln -sfn /home/sprite/voice-reel releases/$V/public/voice
-  [ -L app ] || mv app app-before-releases; ln -sfn releases/$V app
+  [ -L app ] || [ ! -e app ] || mv app app-before-releases; ln -sfn releases/$V app
   if sprite-env services get http | grep -q server/index.js; then sprite-env services restart http >/dev/null; else
   sprite-env services create http --http-port 8080 --restart always --env DATA_DIR=/home/sprite/data --env PORT=8080 -- /bin/sh -c 'cd /home/sprite/app && exec node server/index.js' >/dev/null; fi
   sleep 3; curl -s --retry 5 --retry-connrefused http://127.0.0.1:8080/api/health; echo; readlink app"

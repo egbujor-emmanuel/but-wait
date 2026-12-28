@@ -413,7 +413,7 @@ async function files(req, res, url) {
   if (!p || p === 'my-channel') p = 'index.html';
   else if (!extname(p)) p += '.html';
   // The house reel is also sent to the browser, so a show can start even if this server stops answering.
-  const reel = /^house[\\/](house|safety|show|lines|choose|chores|paper)\.js$/.exec(p);
+  const reel = /^house[\\/](house|safety|show|lines|choose|chores|paper|figures)\.js$/.exec(p);
   let f = reel ? join(import.meta.dirname, reel[1] + '.js') : join(PUBLIC, p);
   if (!reel && !f.startsWith(PUBLIC)) return send(res, 404, { error: 'Not found.' });
   const name = /^voice[\\/]([0-9a-f]{32}\.mp3)$/.exec(p)?.[1];

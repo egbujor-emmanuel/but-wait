@@ -1,7 +1,8 @@
 import { triage, ordinary, wary, harmlessExcuse, isStop, STOP, scrub, namesHelp, callsHelp } from './safety.js';
 import { houseShow, houseHaggle, tongue, PROPS } from './house.js';
 import { script } from './lines.js';
-import { cleanPaper, onPaper, strays, vouch, tone } from './paper.js';
+import { cleanPaper, onPaper, tone } from './paper.js';
+import { strays, vouch } from './figures.js';
 
 export const MAX_TASK = 300;
 const cut = (s, n) => {

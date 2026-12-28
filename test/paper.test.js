@@ -1,6 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { agree, cleanPaper, compare, heading, onPaper, reading, strays, tone, vouch, MAX_PAPER } from '../server/paper.js';
+import { agree, cleanPaper, heading, onPaper, reading, tone, MAX_PAPER } from '../server/paper.js';
+import { compare, strays, vouch } from '../server/figures.js';
 import { makeShow, userPrompt, validate } from '../server/show.js';
 import { lookTwice } from '../server/connectors.js';
 import { prepare } from '../server/night.js';
