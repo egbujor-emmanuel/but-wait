@@ -143,6 +143,12 @@ To run it on your own Sprite, install the [`fly` command](https://fly.io/docs/fl
 sh scripts/deploy.sh your-sprite-name
 ```
 
+A new Sprite's address opens only for you. To let everybody watch:
+
+```
+fly sprites config update -s your-sprite-name --url-auth public
+```
+
 Then start the night shift, with your own timezone, or two in the morning will be somebody else's:
 
 ```
