@@ -25,7 +25,7 @@ function cloud() {
     get: async name => {
       await wait();
       const f = files.get(name);
-      return f ? { stream: new Blob([f.bytes]).stream(), blob: { etag: f.etag } } : null;
+      return f ? { stream: new Blob([f.bytes]).stream(), blob: { etag: f.bytes.length > 40 ? `W/${f.etag}` : f.etag } } : null;
     },
     head: async name => {
       if (!files.has(name)) throw named('BlobNotFoundError', 'The requested blob does not exist');

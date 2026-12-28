@@ -2,6 +2,7 @@
 const FRESH = 5000, // how long a list may be read from memory
   TRIES = 25;
 const wait = ms => new Promise(r => setTimeout(r, ms));
+const strong = etag => etag?.replace(/^W\//, ''); // a file sent compressed has the same tag, marked as weak, and that one is never accepted back
 const OLD = /precondition|already exists|etag/i; // somebody else wrote first
 
 /** @param {{get: Function, put: Function, head: Function}} blob the storage's own three functions */
@@ -9,7 +10,7 @@ export function blobPlace({ get, put, head }) {
   const PRIVATE = { access: 'private' };
   async function fetchFile(name, options) {
     const r = await get(name, { ...PRIVATE, ...options });
-    return r?.stream ? { bytes: Buffer.from(await new Response(r.stream).arrayBuffer()), etag: r.blob.etag } : null;
+    return r?.stream ? { bytes: Buffer.from(await new Response(r.stream).arrayBuffer()), etag: strong(r.blob.etag) } : null;
   }
   const readBytes = async name => (await fetchFile(name, { useCache: false }))?.bytes ?? null;
   const there = new Set(); // a recording never changes once it is made
