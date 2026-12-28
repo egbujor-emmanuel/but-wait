@@ -227,3 +227,53 @@ test('with no reserve writers, a quick one that refused or stalled is asked a se
   const { raw, by } = await race(withReserves(writers), { headStart: 15 });
   assert.deepEqual([raw, by, asked], ['the show', 'quick', 2]);
 });
+
+test('asking for the same small file over and over reaches the storage once', async () => {
+  const c = cloud();
+  let asked = 0;
+  const p = blobPlace({ ...c, get: (...a) => (asked++, c.get(...a)) });
+  await p.writeBytes('owner.key', 'first');
+  for (let i = 0; i < 50; i++) assert.equal(String(await p.readBytes('owner.key')), 'first');
+  assert.equal(asked, 0); // it was written here, so it is known here
+  const elsewhere = blobPlace({ ...c, get: (...a) => (asked++, c.get(...a)) });
+  await Promise.all(Array.from({ length: 50 }, () => elsewhere.readBytes('owner.key')));
+  assert.equal(asked, 1);
+  await p.writeBytes('owner.key', 'second');
+  assert.equal(String(await p.readBytes('owner.key')), 'second');
+});
+test("a machine that has not heard of last night's show finds its recordings when asked for one", async () => {
+  const { server } = await import('../server/index.js'),
+    { writeBytes } = await import('../server/place.js'),
+    { parts, voiceFor, recording } = await import('../server/lines.js');
+  await new Promise(r => server.listen(0, '127.0.0.1', r));
+  const url = `http://127.0.0.1:${server.address().port}`,
+    show = n => ({
+      mode: 'show',
+      lang: 'en',
+      source: 'gemini',
+      minutes: 9,
+      pitch: `Night number ${n} of the show.`,
+      retail: 'a cold tea',
+      payments: { count: 3, minutes: 3 },
+      but: 'I wrote it.',
+      said: 'It worked.',
+      first: 'Stand up.',
+      gift: { title: 't', body: 'b' },
+    });
+  try {
+    for (const n of [1, 2]) {
+      const s = show(n),
+        name = await recording(parts(s).pitch, voiceFor('pitch', 'en'));
+      await writeBytes(`voice/${name}`, Buffer.alloc(900, n));
+      await store.setEpisode({ at: night + (10 + n) * 24 * HOUR, trigger: 'schedule', task: 'x', show: s, caught: [], steps: [] });
+      if (n === 2) await new Promise(r => setTimeout(r, 5100)); // the machine has just looked for the night before
+      const r = await fetch(`${url}/voice/${name}`); // straight for the recording: another machine told the page its name
+      assert.equal(r.status, 200, `night ${n}`);
+      assert.equal((await r.arrayBuffer()).byteLength, 900);
+    }
+    assert.equal((await fetch(`${url}/voice/${'0'.repeat(32)}.mp3`)).status, 404);
+  } finally {
+    server.close();
+    server.closeAllConnections();
+  }
+});

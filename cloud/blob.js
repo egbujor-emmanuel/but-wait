@@ -1,5 +1,7 @@
 // A place to keep her lists when there is no disk: private storage that refuses a change made to an old copy.
 const FRESH = 5000, // how long a list may be read from memory
+  KNOWN = 60_000, // and a file, so nobody can use up the storage's free month by asking for the same one
+  MOST_KNOWN = 60,
   TRIES = 25;
 const wait = ms => new Promise(r => setTimeout(r, ms));
 const strong = etag => etag?.replace(/^W\//, ''); // a file sent compressed has the same tag, marked as weak, and that one is never accepted back
@@ -12,7 +14,20 @@ export function blobPlace({ get, put, head }) {
     const r = await get(name, { ...PRIVATE, ...options });
     return r?.stream ? { bytes: Buffer.from(await new Response(r.stream).arrayBuffer()), etag: strong(r.blob.etag) } : null;
   }
-  const readBytes = async name => (await fetchFile(name, { useCache: false }))?.bytes ?? null;
+  const known = new Map(); // name -> what is in it, or the asking for it
+  const know = (name, bytes) => {
+    known.delete(name);
+    known.set(name, { bytes, at: Date.now() });
+    if (known.size > MOST_KNOWN) known.delete(known.keys().next().value);
+    return bytes;
+  };
+  const readBytes = name => {
+    const k = known.get(name);
+    if (k && Date.now() - k.at < KNOWN) return k.bytes;
+    const asking = fetchFile(name, { useCache: false }).then(f => f?.bytes ?? null);
+    asking.catch(() => known.delete(name));
+    return know(name, asking);
+  };
   const there = new Set(); // a recording never changes once it is made
   const has = async name => {
     if (there.has(name)) return true;
@@ -25,6 +40,8 @@ export function blobPlace({ get, put, head }) {
   };
   const writeBytes = async (name, bytes) => {
     await put(name, bytes, { ...PRIVATE, allowOverwrite: true, addRandomSuffix: false });
+    know(name, Promise.resolve(Buffer.from(bytes)));
+    there.add(name);
   };
   function shelf(file, empty) {
     let seen = null,

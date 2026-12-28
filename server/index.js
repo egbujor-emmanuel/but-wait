@@ -168,9 +168,11 @@ let dress = html => html;
 export const dressed = how => {
   dress = how;
 };
-let episode = { at: 0, files: new Set() };
+const NEWS = 5000; // how long this machine may not have heard of a new night
+let episode = { at: 0, files: new Set(), asked: 0 };
 async function lastNight() {
   // the open show, with the names of its recordings
+  episode = { ...episode, asked: Date.now() };
   const { episodes = [] } = await store.read(),
     e = episodes.filter(x => x.trigger === 'schedule').at(-1); // one we started ourselves is not last night's work
   if (!e) return null;
@@ -182,7 +184,7 @@ async function lastNight() {
       if (await kept(f)) voices[part] = f;
     }
   }
-  episode = { at: e.at, files: new Set(Object.values(voices)) };
+  episode = { at: e.at, files: new Set(Object.values(voices)), asked: Date.now() };
   return { at: e.at, task: e.task, show: e.show, caught: e.caught || [], steps: e.steps || [], voices };
 }
 
@@ -444,10 +446,14 @@ async function files(req, res, url) {
   const f = reel ? join(import.meta.dirname, reel[1] + '.js') : join(PUBLIC, p);
   if (!reel && !f.startsWith(PUBLIC)) return send(res, 404, { error: 'Not found.' });
   const name = /^voice[\\/]([0-9a-f]{32}\.mp3)$/.exec(p)?.[1];
-  if (name && !episode.at) await lastNight().catch(() => {});
   try {
+    const shipped = await stat(f).then(
+      s => s.isFile(),
+      () => false,
+    );
+    if (name && !shipped && !episode.files.has(name) && Date.now() - episode.asked > NEWS) await lastNight();
     let out = episode.files.has(name) ? await recorded(name) : null;
-    if (!out && !(await stat(f)).isFile()) throw 0;
+    if (!out && !shipped) throw 0;
     const type = TYPES[extname(f)] || 'application/octet-stream',
       long = /[\\/]?(fonts|vendor|voice)[\\/]/.test(p);
     out ||= await readFile(f);
