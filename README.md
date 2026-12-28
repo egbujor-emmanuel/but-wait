@@ -6,7 +6,7 @@ You know that letter you still haven't answered? The job is small. Starting it i
 
 **But Wait starts it for you.** It's a home-shopping channel whose only product is the thing you've been putting off. Type it in, say it, or hold the letter up to the camera, and Justine Time sells it back to you in three easy payments, with the first piece of the work already done. Too expensive? Haggle.
 
-[Watch the channel](https://but-wait-cakfq.sprites.app) (no sign-up), [watch the two-minute film](https://github.com/egbujor-emmanuel/but-wait/releases/download/demo-film/but-wait-demo.mp4) or take the [five-minute tour](JUDGES.md)
+[Watch the channel](https://but-wait-cakfq.sprites.app) (no sign-up), [watch the two-minute film](https://github.com/egbujor-emmanuel/but-wait/releases/download/demo-film/but-wait-demo.mp4) or take the [five-minute tour](JUDGES.md). If the Sprite is off the air, [the stand-by copy](https://but-wait-backup.vercel.app) plays the same channel
 
 ![Justine Time on the set of But Wait](public/og.png)
 
@@ -64,7 +64,7 @@ A chat window can write a sales pitch. It can't keep your list, notice you've sa
 | **Disk** | Keeps the owner's list, the tasks left overnight, the prepared shows, the recordings and the log |
 | **Box connector** (optional) | The owner's in-tray. Photograph a letter into the **But Wait** folder in Box, and at two she reads it, puts it on the list, does the work and files the answer in the folder's **Finished** shelf as a Word document, with the parts only you know marked in yellow. She opens that one folder, and never deletes, replaces or shares anything |
 
-The app never holds a Gemini, Groq, Deepgram or Box key. Those calls go through the Sprite's connector gateway.
+On the Sprite, the app never holds a Gemini, Groq, Deepgram or Box key. Those calls go through the Sprite's connector gateway.
 
 Building it also turned up a bug in Fly's public connector tools: in a folder with a space in its name, the checker reported success without checking anything. We sent them [the fix](https://github.com/superfly/sprites-connectors/pull/114).
 
@@ -116,6 +116,7 @@ Even with the AI on, a task that might be a goodbye or a way out of a frightenin
 | She can't make it out | She says so, and you can type what it is |
 | The voice service is down | Her 177 prewritten lines are recorded and ship with the page, and everything she says is also on screen |
 | The Sprite stops answering while the page is open | The page carries on by itself with a prewritten show |
+| The Sprite is off the air altogether | [A stand-by copy](https://but-wait-backup.vercel.app) runs the same server and works the same nights. [`cloud`](cloud) brings only what a Sprite gives her for nothing: a disk, a gateway for the keys and an alarm clock |
 | Part of the page doesn't arrive | It is asked for again, up to three times. What you typed is still there, and a button you pressed too early does its job once the page is ready |
 
 On 26 December we ran the same 40 tasks through the live writers twice, one every five seconds, including blunt, vague, foreign-language and unsafe ones. In the evening two were stopped and the other 38 all got a complete show: the AI wrote 36, and two were deliberately the calm plan. The median wait for a script was 1.6 seconds and the longest was 8.5. In the afternoon Google was overloaded for part of the run, and four of 39 came from the shelf because no writer answered, three of them as the calm plan. A fifth, `quit`, got the calm plan on purpose. After that we made her ask busy writers again. Every answer is in [the evening run](evidence/forty-tasks-2026-12-26-evening.json) and [the afternoon run](evidence/forty-tasks-2026-12-26-afternoon.json).
@@ -168,6 +169,8 @@ Your private channel is at `/my-channel`, and its key is in `/home/sprite/data/o
 | `server/guests.js` | Tasks visitors leave with her: the private link, the seven days, the forgetting |
 | `server/judge.js` | The gate in front of the understudies |
 | `server/connectors.js` | Every call through the Sprite's gateway |
+| `server/store.js`, `server/place.js`, `server/disk.js` | The owner's list, and the disk it is kept on |
+| `cloud` | The stand-by copy: storage, keys and an alarm clock for a machine that is not a Sprite. `scripts/deploy-copy.sh` puts it online |
 | `server/lines.js`, `server/voice.js` | What she says out loud, and in which voice |
 | `public/app.js` | The page: which button does what, and what happens when it opens |
 | `public/start.js` | The first seconds: asks again for whatever didn't arrive, and keeps what was typed or pressed |
